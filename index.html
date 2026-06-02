@@ -1,0 +1,2546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Revision Tool</title>
+<style>
+  :root {
+    --bg: #0f0f0f;
+    --surface: #1a1a1a;
+    --surface2: #222;
+    --border: #2e2e2e;
+    --border2: #3a3a3a;
+    --text: #e8e6e0;
+    --muted: #888;
+    --hint: #555;
+    --accent: #c8f04a;
+    --accent-dim: #8fb033;
+    --danger: #ff5f5f;
+    --success: #4adf8a;
+    --info: #5aadff;
+    --mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+    --sans: 'DM Sans', 'Segoe UI', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); }
+  body { display: flex; flex-direction: column; }
+
+  header {
+    padding: 14px 16px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .logo { font-family: var(--mono); font-size: 13px; color: var(--accent); letter-spacing: 0.05em; }
+  .header-stats { display: flex; gap: 12px; font-size: 11px; color: var(--muted); }
+  .hstat span { color: var(--text); font-weight: 500; }
+
+  .tabs {
+    display: flex; border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    position: sticky; top: 0; z-index: 10;
+    overflow-x: auto;
+  }
+  .tab {
+    flex: 1; padding: 12px 8px; border: none; background: transparent;
+    color: var(--muted); font-family: var(--mono); font-size: 12px;
+    cursor: pointer; border-bottom: 2px solid transparent;
+    transition: color 0.15s, border-color 0.15s;
+    letter-spacing: 0.03em; white-space: nowrap; min-width: 0;
+  }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-count { font-size: 10px; color: var(--hint); margin-left: 4px; }
+  .tab.active .tab-count { color: var(--accent-dim); }
+
+  .section { display: none; flex: 1; flex-direction: column; }
+  .section.active { display: flex; }
+
+  .filters {
+    padding: 10px 14px; display: flex; gap: 6px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--border); background: var(--bg);
+  }
+  .chip {
+    padding: 4px 11px; border: 1px solid var(--border2); border-radius: 99px;
+    background: transparent; color: var(--muted); font-size: 11px;
+    cursor: pointer; font-family: var(--mono); transition: all 0.12s;
+    letter-spacing: 0.02em;
+  }
+  .chip:active { opacity: 0.7; }
+  .chip.active { border-color: var(--accent); color: var(--accent); background: rgba(200,240,74,0.07); }
+  .chip.needs { border-color: var(--danger); }
+  .chip.needs.active { border-color: var(--danger); color: var(--danger); background: rgba(255,95,95,0.07); }
+
+  .stats {
+    display: grid; grid-template-columns: repeat(3,1fr);
+    gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border);
+  }
+  .stat { background: var(--surface); border-radius: 8px; padding: 8px 10px; text-align: center; }
+  .stat-n { font-size: 20px; font-weight: 600; font-family: var(--mono); }
+  .stat-l { font-size: 10px; color: var(--muted); margin-top: 2px; letter-spacing: 0.05em; text-transform: uppercase; }
+
+  .nav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px; border-bottom: 1px solid var(--border);
+  }
+  .nav-btn {
+    padding: 8px 16px; border: 1px solid var(--border2); border-radius: 6px;
+    background: transparent; color: var(--text); font-family: var(--mono);
+    font-size: 12px; cursor: pointer; transition: border-color 0.12s, background 0.12s;
+  }
+  .nav-btn:active { background: var(--surface); }
+  .prog { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+
+  .card-wrap { flex: 1; overflow-y: auto; padding: 14px; }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: 10px; padding: 16px; margin-bottom: 2px;
+  }
+  .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .cmd {
+    font-family: var(--mono); font-size: 15px; font-weight: 600;
+    color: var(--accent); letter-spacing: 0.02em; line-height: 1.3; flex: 1;
+  }
+  .badge {
+    font-size: 10px; padding: 3px 9px; border-radius: 99px;
+    border: 1px solid var(--border2); color: var(--muted);
+    font-family: var(--mono); white-space: nowrap; letter-spacing: 0.04em;
+    flex-shrink: 0;
+  }
+  .question { font-size: 14px; color: var(--muted); line-height: 1.6; margin-bottom: 14px; }
+
+  .reveal-btn {
+    width: 100%; padding: 12px; border: 1px dashed var(--border2);
+    border-radius: 6px; background: transparent; color: var(--muted);
+    font-family: var(--mono); font-size: 12px; cursor: pointer;
+    transition: border-color 0.12s, color 0.12s; letter-spacing: 0.05em;
+  }
+  .reveal-btn:active { border-color: var(--accent); color: var(--accent); }
+
+  .answer { display: none; margin-top: 14px; border-top: 1px solid var(--border); padding-top: 14px; }
+  .answer.shown { display: block; }
+
+  pre {
+    font-family: var(--mono); font-size: 11.5px; line-height: 1.7;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 6px; padding: 12px 14px; white-space: pre-wrap;
+    word-break: break-word; color: #ccc; overflow-x: auto;
+    margin-bottom: 10px;
+  }
+  .note {
+    font-size: 12px; color: var(--muted); line-height: 1.6;
+    border-left: 2px solid var(--border2); padding-left: 10px;
+    margin-bottom: 14px;
+  }
+  .note strong { color: var(--accent-dim); }
+
+  .rating-row { display: flex; gap: 8px; }
+  .rbtn {
+    flex: 1; padding: 13px 8px; border-radius: 6px; border: 1px solid var(--border2);
+    background: transparent; font-family: var(--mono); font-size: 12px;
+    cursor: pointer; transition: all 0.12s; letter-spacing: 0.03em;
+  }
+  .rbtn:active { opacity: 0.7; }
+  .rbtn.bad { color: var(--danger); border-color: rgba(255,95,95,0.3); }
+  .rbtn.bad:active, .rbtn.bad.selected { background: rgba(255,95,95,0.1); border-color: var(--danger); }
+  .rbtn.good { color: var(--success); border-color: rgba(74,223,138,0.3); }
+  .rbtn.good:active, .rbtn.good.selected { background: rgba(74,223,138,0.1); border-color: var(--success); }
+
+  .save-bar {
+    padding: 6px 14px; text-align: right; font-family: var(--mono);
+    font-size: 10px; color: var(--hint); min-height: 24px;
+    border-top: 1px solid var(--border);
+  }
+  .save-bar.ok { color: var(--success); }
+  .save-bar.err { color: var(--danger); }
+
+  .empty { text-align: center; padding: 3rem 1rem; color: var(--hint); font-family: var(--mono); font-size: 13px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">// revision.sh</div>
+  <div class="header-stats">
+    <div class="hstat">total <span id="h-total">0</span></div>
+    <div class="hstat" style="color:var(--success)">✓ <span id="h-good">0</span></div>
+    <div class="hstat" style="color:var(--danger)">✗ <span id="h-bad">0</span></div>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('linux')">linux<span class="tab-count" id="tc-linux"></span></button>
+  <button class="tab" onclick="switchTab('python')">python<span class="tab-count" id="tc-python"></span></button>
+  <button class="tab" onclick="switchTab('bash')">bash<span class="tab-count" id="tc-bash"></span></button>
+  <button class="tab" onclick="switchTab('sql')">sql<span class="tab-count" id="tc-sql"></span></button>
+  <button class="tab" onclick="switchTab('strptime')">strptime<span class="tab-count" id="tc-strptime"></span></button>
+  <button class="tab" onclick="switchTab('all')">all<span class="tab-count" id="tc-all"></span></button>
+</div>
+
+<div id="linux" class="section active"></div>
+<div id="python" class="section"></div>
+<div id="bash" class="section"></div>
+<div id="sql" class="section"></div>
+<div id="strptime" class="section"></div>
+<div id="all" class="section"></div>
+
+<div class="save-bar" id="save-bar"></div>
+
+<script>
+const STORAGE_KEY = "revision-tool-v1";
+
+const DECKS = {
+  linux: [
+    { cmd:"scp", cat:"file transfer", q:"Copy a file from remote to local. Give the full syntax and key flags.", answer:`scp user@host:/remote/path/file.txt /local/path/
+
+# Key flags:
+-r    recursive (copy directory)
+-P    port (capital P, not lowercase)
+-i    identity file (ssh key)
+-p    preserve timestamps/permissions
+
+# Local to remote:
+scp file.txt user@host:/remote/path/
+
+# Between two remotes:
+scp user1@host1:/path/file user2@host2:/path/`, note:"Port flag is -P (capital), unlike ssh which uses lowercase -p." },
+    { cmd:"rsync", cat:"file transfer", q:"Sync a directory to remote, preserving permissions, showing progress. Common flags.", answer:`rsync -avz --progress /local/dir/ user@host:/remote/dir/
+
+# Flags:
+-a    archive (recursive + perms + timestamps + symlinks)
+-v    verbose
+-z    compress during transfer
+--progress      per-file progress
+--delete        remove dest files not in source (careful!)
+--dry-run       preview without changes
+--exclude='*.log'
+
+# Pull from remote:
+rsync -avz user@host:/remote/dir/ /local/dir/`, note:"Trailing slash on source matters: /dir/ copies contents, /dir copies the directory itself." },
+    { cmd:"ssh", cat:"server management", q:"Connect on a non-standard port with a specific key. Common flags and ~/.ssh/config.", answer:`ssh -i ~/.ssh/mykey.pem -p 2222 user@hostname
+
+# Flags:
+-i    identity file (private key)
+-p    port (lowercase)
+-L    local port forward: -L 8080:localhost:80
+-R    remote port forward
+-N    no command (tunnel only)
+-v    verbose (debug)
+
+# ~/.ssh/config:
+Host myserver
+  HostName 10.0.0.1
+  User deploy
+  IdentityFile ~/.ssh/mykey.pem
+  Port 2222`, note:"Put repeat connections in ~/.ssh/config — avoids typing all flags every time." },
+    { cmd:"chmod", cat:"permissions", q:"What does 755 mean? And 644? Octal and symbolic form. Recursive.", answer:`# 755 = rwxr-xr-x
+chmod 755 file
+chmod u=rwx,go=rx file
+
+# 644 = rw-r--r--
+chmod 644 file
+chmod u=rw,go=r file
+
+# Octal: r=4, w=2, x=1
+# 7=rwx  5=r-x  6=rw-  4=r--
+
+chmod -R 755 dir/   # recursive
+
+# Common:
+# 755 — executables and directories
+# 644 — regular files
+# 600 — SSH private keys (owner only)
+# 777 — avoid in production`, note:"755 for executables/dirs, 644 for regular files, 600 for private keys." },
+    { cmd:"chown", cat:"permissions", q:"Change owner of a directory and all contents to user 'deploy', group 'app'.", answer:`chown -R deploy:app /var/www/app/
+
+# Syntax: chown [user][:group] file
+chown deploy file.txt       # user only
+chown :app file.txt         # group only
+chown deploy:app file.txt   # both
+-R    recursive
+
+# Check current owner:
+ls -la /var/www/app/
+
+# Need sudo for most chown operations`, note:"Need sudo for most chown operations. Check with ls -la." },
+    { cmd:"ps", cat:"processes", q:"List all running processes with full detail. Key column meanings and STAT codes.", answer:`ps aux
+
+# Columns: USER PID %CPU %MEM VSZ RSS TTY STAT START TIME COMMAND
+# STAT codes:
+# S=sleeping R=running Z=zombie T=stopped
+
+ps aux | grep python      # find specific process
+ps -ef                    # alternative full format
+ps -p 1234                # specific PID
+
+# Sort by CPU usage:
+ps aux --sort=-%cpu | head -10
+
+# Sort by memory:
+ps aux --sort=-%mem | head -10`, note:"Z (zombie) processes are harmless but indicate a bug in the parent process." },
+    { cmd:"kill / killall", cat:"processes", q:"Kill by PID and by name. Difference between SIGTERM, SIGKILL, SIGHUP.", answer:`kill 1234           # SIGTERM (15) — graceful
+kill -9 1234        # SIGKILL — force, no cleanup
+kill -15 1234       # same as default
+
+killall python      # kill all named 'python'
+pkill -f "myapp"    # match full command string
+pgrep -l python     # find PID by name
+
+# Signals:
+# 1  SIGHUP  — reload config (no restart)
+# 9  SIGKILL — force kill (uncatchable)
+# 15 SIGTERM — graceful shutdown (default)
+
+# Verify it died:
+ps aux | grep python`, note:"Always try SIGTERM first. SIGKILL skips cleanup and can leave corrupt state." },
+    { cmd:"nohup", cat:"processes", q:"Run a script in the background so it survives logout. Check it's running.", answer:`nohup python script.py > output.log 2>&1 &
+
+# Breakdown:
+# nohup        — ignore hangup (survive logout)
+# > output.log — redirect stdout
+# 2>&1         — stderr to same file as stdout
+# &            — background
+
+# Check it's running:
+ps aux | grep script.py
+
+# Get PID of last background job:
+echo $!
+
+# List background jobs:
+jobs
+
+# Bring to foreground:
+fg %1`, note:"Without 2>&1 you lose error output. Without redirection, output goes to nohup.out." },
+    { cmd:"tail", cat:"logs", q:"Monitor a live log. Show last 100 lines. Filter live output with grep.", answer:`tail -f /var/log/app.log         # follow live
+tail -n 100 /var/log/app.log     # last 100 lines
+tail -f -n 50 app.log            # follow + start at last 50
+
+# Filter live:
+tail -f app.log | grep ERROR
+tail -f app.log | grep -E "ERROR|WARN"
+
+# Multiple files:
+tail -f /var/log/app.log /var/log/sys.log
+
+# First N lines:
+head -n 20 app.log`, note:"tail -f is essential for monitoring live logs. Pipe to grep to cut the noise." },
+    { cmd:"grep", cat:"logs", q:"Search for ERROR, case-insensitive, with 3 lines of context. Key flags.", answer:`grep -i -C 3 "ERROR" app.log
+
+# Flags:
+-i        case-insensitive
+-A N      N lines after match
+-B N      N lines before match
+-C N      N lines before AND after
+-r        recursive
+-n        show line numbers
+-v        invert (non-matching lines)
+-E        extended regex
+-l        print filenames only
+--color   highlight match
+
+grep -rn "timeout" /var/log/
+grep -E "ERROR|WARN" app.log
+grep -v DEBUG app.log`, note:"-C 3 is shorthand for -A 3 -B 3. Use -E for extended regex like (ERROR|WARN)." },
+    { cmd:"awk", cat:"logs", q:"Print column 3. Sum column 4. Filter rows and print specific columns. Key variables.", answer:`awk '{print $3}' logfile.txt
+
+# Sum column 4:
+awk '{sum += $4} END {print sum}' logfile.txt
+
+# Custom separator:
+awk -F',' '{print $2}' file.csv
+
+# Filter then print:
+awk '/ERROR/ {print $1, $5}' app.log
+
+# Key variables:
+# $0 = whole line, $1 = first field, $NF = last field
+# NR = row number, NF = number of fields
+awk 'NR > 1 {print $NF}' file.txt   # skip header, last col
+
+# Count pattern:
+awk 'BEGIN{c=0} /ERROR/{c++} END{print c}' app.log`, note:"$0=whole line, $NF=last field, NR=row number. BEGIN/END run before/after all input." },
+    { cmd:"sed", cat:"logs", q:"Replace ERROR with WARN in-place. Delete matching lines. Print line range.", answer:`sed -i 's/ERROR/WARN/g' file.txt
+
+# Breakdown:
+# -i = in-place  s/ = substitute  /g = global
+
+# Preview without editing:
+sed 's/ERROR/WARN/g' file.txt
+
+# Delete lines matching pattern:
+sed -i '/DEBUG/d' file.txt
+
+# Print lines 10-20:
+sed -n '10,20p' file.txt
+
+# Multiple operations:
+sed -i -e 's/foo/bar/g' -e '/baz/d' file.txt
+
+# macOS needs empty string:
+sed -i '' 's/ERROR/WARN/g' file.txt`, note:"On macOS -i requires '' argument. On Linux -i works alone." },
+    { cmd:"cron", cat:"scheduling", q:"Write a crontab entry for 6:30 AM daily. Field order and common patterns.", answer:`# Min  Hr   DoM  Mon  DoW  Command
+  30   6    *    *    *    /usr/bin/python3 /home/user/script.py
+
+# Common patterns:
+0 * * * *          # every hour
+*/5 * * * *        # every 5 minutes
+0 9-17 * * 1-5     # 9am-5pm weekdays
+0 0 1 * *          # midnight 1st of month
+@reboot /path/script.sh
+
+# Manage:
+crontab -e    # edit
+crontab -l    # list
+crontab -r    # remove all
+
+# Always use full paths!
+# Redirect output:
+30 6 * * * /usr/bin/python3 /script.py >> /var/log/job.log 2>&1`, note:"Always full paths — cron has minimal PATH. Redirect output or errors disappear silently." },
+    { cmd:"df / du", cat:"server management", q:"Check disk space. Find biggest directories under /var. Find large files.", answer:`df -h              # filesystem usage, human-readable
+df -h /var/log     # specific path
+
+du -sh /var/*      # size of each item
+du -sh * | sort -h # sort by size
+du -h --max-depth=1 /var/
+
+# Find large files:
+find /var -type f -size +100M
+
+# Find and sort largest:
+du -sh /var/* | sort -rh | head -10
+
+# Check inodes (can also fill disk):
+df -i`, note:"df=filesystem level, du=directory level. sort -h sorts human sizes correctly (1K, 1M, 1G)." },
+    { cmd:"netstat / ss", cat:"server management", q:"List all listening ports with their owning process.", answer:`ss -tlnp           # modern (preferred)
+netstat -tlnp      # older systems
+
+# Flags:
+-t    TCP
+-u    UDP
+-l    listening only
+-n    numeric (no DNS lookup)
+-p    show process/PID
+
+# Check specific port:
+ss -tlnp | grep :8080
+lsof -i :8080
+
+# All TCP connections:
+ss -tn
+
+# UDP sockets:
+ss -ulnp`, note:"ss is the modern replacement for netstat. lsof -i :PORT is a quick alternative for a specific port." },
+    { cmd:"tar", cat:"file transfer", q:"Create a compressed archive. Extract it. Extract to a specific dir. List contents.", answer:`# Create:
+tar -czvf archive.tar.gz /path/to/dir/
+
+# Extract:
+tar -xzvf archive.tar.gz
+
+# Extract to specific directory:
+tar -xzvf archive.tar.gz -C /target/dir/
+
+# List contents without extracting:
+tar -tzvf archive.tar.gz
+
+# Flags:
+-c    create
+-x    extract
+-t    list
+-z    gzip compression
+-v    verbose
+-f    filename (last, before filename)
+
+# bzip2:
+tar -cjvf archive.tar.bz2 /path/`, note:"Mnemonic: 'Create Ze Verbose File' for -czvf. -f must come last before filename." },
+    { cmd:"ln", cat:"server management", q:"Create a symbolic link. Symlink vs hard link — key differences.", answer:`ln -s /path/to/target /path/to/link    # symlink
+ln /path/to/target /path/to/link      # hard link
+
+# Symbolic link:
+# - pointer to a path
+# - works across filesystems + directories
+# - breaks if target is deleted
+
+# Hard link:
+# - second directory entry for same inode
+# - same filesystem only, no directories
+# - persists until ALL hard links deleted
+
+# View:
+ls -la            # shows -> target
+readlink -f /path/to/link    # resolve full path
+
+# Update existing symlink:
+ln -sf /new/target /path/to/link`, note:"In practice symlinks (-s) are used almost always. Hard links are rarely needed outside backup tools." },
+    { cmd:"find", cat:"server management", q:"Find .log files in /var modified in last 24h, larger than 10MB. Execute a command on results.", answer:`find /var -name "*.log" -mtime -1 -size +10M
+
+# Flags:
+-name "*.log"   filename pattern
+-mtime -1       modified < 1 day ago
+-mtime +7       modified > 7 days ago
+-size +10M      larger than 10MB
+-type f         files only
+-type d         dirs only
+-user deploy    owned by user
+
+# Execute on results:
+find /var/log -name "*.log" -mtime +30 -delete
+find . -name "*.py" -exec grep -l "pandas" {} \;
+
+# xargs (faster for many files):
+find /var/log -name "*.log" | xargs grep "ERROR"`, note:"-mtime -1 = modified less than 1 day ago. Sign matters: - means less than, + means more than." },
+    { cmd:"lsof", cat:"server management", q:"Find which process has a file open. List all files a process uses. Check a port.", answer:`lsof /var/log/app.log     # who has this file open?
+lsof -p 1234              # all files used by PID
+lsof -i :8080             # process on this port
+lsof -u username          # all files by user
+lsof -i TCP               # all TCP connections
+
+# Find deleted files still held open (disk leak):
+lsof | grep deleted
+
+# Count open files per process:
+lsof | awk '{print $1}' | sort | uniq -c | sort -rn | head`, note:"lsof | grep deleted is invaluable — deleted files held open by a process won't free disk space until the process closes them." },
+    { cmd:"mv / cp / rm", cat:"server management", q:"Move, copy, delete files. Key flags. Safe alternatives to rm -rf.", answer:`# mv
+mv file.txt /new/path/
+mv old.txt new.txt          # rename
+mv -i file.txt /path/       # prompt before overwrite
+
+# cp
+cp file.txt /path/
+cp -r /src/dir/ /dst/dir/  # recursive
+cp -p file.txt /path/       # preserve timestamps/perms
+cp -a /src/ /dst/           # archive (= -rp + more)
+
+# rm
+rm file.txt
+rm -r dir/
+rm -rf dir/                 # force, no prompts — be careful!
+rm -i file.txt              # prompt before delete
+
+# Safer: move to /tmp instead of deleting:
+mv important.log /tmp/backup/
+
+# NEVER: rm -rf / or rm -rf /*`, note:"rm -rf has no undo. Always double-check the path. Use mv to /tmp as a safety net for important files." },
+    { cmd:"pipes / redirection", cat:"logs", q:"Explain |, >, >>, 2>&1, /dev/null, tee. Common patterns.", answer:`# Pipe — stdout of left → stdin of right
+ps aux | grep python
+cat app.log | grep ERROR | wc -l
+
+# Redirect stdout (overwrite):
+python script.py > output.log
+
+# Append stdout:
+python script.py >> output.log
+
+# Redirect stderr:
+python script.py 2> errors.log
+
+# Both stdout and stderr to same file:
+python script.py > output.log 2>&1
+python script.py &> output.log    # bash shorthand
+
+# Discard all output:
+python script.py > /dev/null 2>&1
+
+# tee — write to file AND stdout:
+python script.py | tee output.log`, note:"2>&1 must come AFTER the stdout redirect. Order matters: > file 2>&1 is correct, 2>&1 > file is wrong." },
+  ],
+  python: [
+    { cmd:"sorted() / .sort()", cat:"builtins", q:"Sort a list of dicts by key, descending. Difference between sorted() and .sort()?", answer:`trades = [{"price": 100}, {"price": 50}, {"price": 75}]
+
+# sorted() — returns NEW list, original unchanged
+result = sorted(trades, key=lambda x: x["price"], reverse=True)
+
+# .sort() — in-place, returns None
+trades.sort(key=lambda x: x["price"], reverse=True)
+
+# Multi-key (price desc, volume asc):
+sorted(trades, key=lambda x: (-x["price"], x["volume"]))
+
+# Case-insensitive:
+sorted(names, key=str.lower)
+
+# By object attribute:
+sorted(orders, key=lambda o: o.timestamp)`, note:"sorted() is safer — .sort() mutates. Use negative value trick for descending in a multi-key sort." },
+    { cmd:"map() / filter()", cat:"builtins", q:"Use map() to extract prices. filter() to keep trades above 100. When to prefer list comprehensions?", answer:`trades = [{"price": 120}, {"price": 80}, {"price": 200}]
+
+prices = list(map(lambda t: t["price"], trades))
+big    = list(filter(lambda t: t["price"] > 100, trades))
+
+# Equivalent list comprehensions (usually preferred):
+prices = [t["price"] for t in trades]
+big    = [t for t in trades if t["price"] > 100]
+
+# Use map/filter when chaining iterators:
+total = sum(map(lambda t: t["price"], trades))`, note:"List comprehensions are more Pythonic. Use map/filter when chaining with other iterators." },
+    { cmd:"zip() / enumerate()", cat:"builtins", q:"Pair two lists with zip(). Iterate with index using enumerate(). What if lengths differ?", answer:`symbols = ["AAPL", "GOOG", "MSFT"]
+prices  = [150, 140, 300]
+
+for sym, price in zip(symbols, prices):
+    print(f"{sym}: {price}")
+
+d = dict(zip(symbols, prices))
+
+for i, sym in enumerate(symbols, start=1):
+    print(f"{i}: {sym}")
+
+# Different lengths — zip stops at shortest (silently!):
+from itertools import zip_longest
+zip_longest([1,2,3], [4,5], fillvalue=0)
+# → (1,4), (2,5), (3,0)`, note:"zip stops silently at shortest. zip_longest is safer when lengths might differ." },
+    { cmd:"any() / all()", cat:"builtins", q:"Check if any trade > 500 and all trades settled. Pass generator, not list.", answer:`trades = [{"price": 100, "settled": True}, {"price": 600, "settled": False}]
+
+any(t["price"] > 500 for t in trades)   # True
+all(t["settled"] for t in trades)        # False
+
+# Generator expression — lazy, short-circuits:
+any(x > 0 for x in lst)       # good
+any([x > 0 for x in lst])     # bad (builds whole list)
+
+# Edge cases:
+any([])   # False
+all([])   # True (vacuously true)`, note:"Pass a generator (no extra brackets). Lazy evaluation stops as soon as the result is known." },
+    { cmd:"dict methods", cat:"builtins", q:"Key dict methods: get(), items(), keys(), values(), update(), setdefault().", answer:`d = {"AAPL": 150, "GOOG": 140}
+
+d.get("AAPL")         # 150
+d.get("TSLA")         # None (no KeyError)
+d.get("TSLA", 0)      # 0 (default)
+
+for sym, price in d.items(): ...
+
+d.update({"MSFT": 300, "AAPL": 155})   # merge, overwrites
+
+d.setdefault("TSLA", 0)   # adds only if absent
+
+# Dict merge (Python 3.9+):
+merged = d1 | d2
+
+# Comprehension:
+{sym: p * 1.1 for sym, p in d.items()}`, note:"Always use .get() instead of d[key] when key might not exist — avoids KeyError in production." },
+    { cmd:"string methods", cat:"strings", q:"Key string methods for log parsing: split, strip, startswith, replace, join, find.", answer:`line = "  2024-01-15 09:30:00 ERROR timeout  "
+
+line.strip()              # remove leading/trailing whitespace
+line.split()              # split on any whitespace
+line.split(" ", 2)        # max 2 splits
+"a,b,c".split(",")        # ["a","b","c"]
+
+line.startswith("2024")   # False (has leading space)
+line.endswith("timeout")  # True after strip
+
+line.replace("ERROR", "WARN")
+line.replace("ERROR", "WARN", 1)  # max 1
+
+",".join(["a","b","c"])   # "a,b,c"
+line.find("ERROR")         # index or -1
+line.index("ERROR")        # raises ValueError if not found
+line.count("o")            # count occurrences`, note:"split() with no args handles any whitespace and removes empty strings — great for messy log lines." },
+    { cmd:"f-strings", cat:"strings", q:"Format float to 2dp, leading zeros, column alignment, percentage, thousands separator.", answer:`price = 1234.5678
+volume = 42
+
+f"{price:.2f}"           # "1234.57"
+f"{price:,.2f}"          # "1,234.57"
+f"{volume:04d}"          # "0042"
+f"{0.1523:.1%}"          # "15.2%"
+f"{0.000123:.2e}"        # "1.23e-04"
+
+# Alignment: < left  > right  ^ center
+f"{'AAPL':<10} {150.25:>10.2f}"
+# "AAPL           150.25"
+
+# Expression inside:
+f"Total: {price * volume:.2f}"
+
+# Debug (Python 3.8+):
+f"{price=}"   # "price=1234.5678"`, note:"Width before type char: {val:>10.2f} = right-align in width 10, 2 decimal places." },
+    { cmd:"try / except / finally", cat:"errors", q:"Robust file reading with specific exceptions, fallback, cleanup, and re-raise.", answer:`def read_log(path):
+    try:
+        with open(path, "r") as f:
+            return f.read()
+    except FileNotFoundError:
+        print(f"Not found: {path}")
+        return None
+    except PermissionError:
+        print(f"No permission: {path}")
+        return None
+    except Exception as e:
+        print(f"Unexpected: {type(e).__name__}: {e}")
+        raise       # re-raise if you can't handle it
+    finally:
+        pass        # always runs, even if exception
+
+# Catch multiple types:
+except (ValueError, TypeError) as e: ...
+
+# else — runs only if no exception:
+try:
+    result = risky()
+except ValueError:
+    handle()
+else:
+    use(result)`, note:"Catch specific exceptions, not bare 'except:'. Re-raise (bare raise) when you log but can't actually recover." },
+    { cmd:"*args / **kwargs", cat:"functions", q:"Function with *args and **kwargs. Pass-through pattern. Unpack list/dict when calling.", answer:`def sum_all(*args):           # tuple inside function
+    return sum(args)
+sum_all(1, 2, 3)   # 6
+
+def log_event(event, **kwargs):  # dict inside function
+    print(event, kwargs)
+log_event("trade", symbol="AAPL", price=150)
+
+# Pass-through:
+def wrapper(*args, **kwargs):
+    print("before")
+    return inner(*args, **kwargs)
+
+# Unpack when calling:
+func(*[1, 2, 3])              # as positional args
+func(**{"timeout": 30})       # as keyword args
+
+# Signature order:
+# def f(pos, *args, kw_only, **kwargs)`, note:"*args must come before **kwargs. Parameters after *args are keyword-only." },
+    { cmd:"lambda", cat:"functions", q:"Lambdas for sorting, filtering, dispatch table. Limits of lambda.", answer:`trades.sort(key=lambda t: t["price"])
+sorted(trades, key=lambda t: (t["symbol"], -t["price"]))
+
+big    = filter(lambda t: t["price"] > 100, trades)
+prices = map(lambda t: t["price"], trades)
+
+# Dispatch table pattern:
+ops = {
+    "add": lambda a, b: a + b,
+    "sub": lambda a, b: a - b,
+}
+ops["add"](3, 4)   # 7
+
+# Ternary is fine:
+lambda x: x if x > 0 else 0
+
+# Limits:
+# - Single expression only
+# - No statements, assignments, loops
+# - No name in tracebacks (hard to debug)`, note:"Use lambda for short one-off functions. Use def for anything you'd reuse or test." },
+    { cmd:"itertools", cat:"builtins", q:"chain(), groupby(), islice(), product(), combinations() — one example each.", answer:`from itertools import chain, groupby, islice, product, combinations
+
+# chain — flatten iterables:
+all_logs = list(chain(log1, log2, log3))
+
+# islice — take first N (lazy):
+first_100 = list(islice(big_generator, 100))
+
+# groupby — MUST sort first!
+trades.sort(key=lambda t: t["symbol"])
+for symbol, group in groupby(trades, key=lambda t: t["symbol"]):
+    print(symbol, list(group))
+
+# product — cartesian product:
+for side, otype in product(["buy","sell"], ["limit","market"]):
+    print(side, otype)
+
+# combinations (no repeat, no order):
+list(combinations([1,2,3], 2))
+# [(1,2),(1,3),(2,3)]
+
+from itertools import permutations
+list(permutations([1,2,3], 2))`, note:"groupby only groups CONSECUTIVE equal elements — always sort by the same key first." },
+    { cmd:"functools", cat:"builtins", q:"reduce(), partial(), lru_cache() — example and use case each.", answer:`from functools import reduce, partial, lru_cache
+
+# reduce — fold to single value:
+total = reduce(lambda acc, x: acc + x, [1,2,3,4])  # 10
+
+# partial — pre-fill arguments:
+def power(base, exp):
+    return base ** exp
+square = partial(power, exp=2)
+square(5)   # 25
+
+# lru_cache — memoize expensive calls:
+@lru_cache(maxsize=128)
+def fetch_instrument(symbol):
+    return db.get(symbol)
+
+fetch_instrument("AAPL")   # DB hit
+fetch_instrument("AAPL")   # instant cache
+fetch_instrument.cache_clear()`, note:"lru_cache requires hashable arguments — no lists or dicts as args. maxsize=None for unlimited." },
+    { cmd:"classes / OOP", cat:"oop", q:"Trade class with __init__, __repr__, method, classmethod, staticmethod, inheritance.", answer:`class Trade:
+    exchange = "NYSE"   # class variable (shared)
+
+    def __init__(self, symbol, price, qty, side):
+        self.symbol = symbol
+        self.price = price
+        self.qty = qty
+        self.side = side
+
+    def value(self):
+        return self.price * self.qty
+
+    def __repr__(self):
+        return f"Trade({self.symbol} {self.side} {self.qty}@{self.price})"
+
+    @classmethod
+    def from_dict(cls, d):    # alternative constructor
+        return cls(d["symbol"], d["price"], d["qty"], d["side"])
+
+    @staticmethod
+    def is_valid_side(side):
+        return side in ("buy", "sell")
+
+class EquityTrade(Trade):
+    def __init__(self, symbol, price, qty, side, cusip):
+        super().__init__(symbol, price, qty, side)
+        self.cusip = cusip`, note:"Always define __repr__. @classmethod is the pattern for alternative constructors (from_dict, from_csv)." },
+    { cmd:"dunder methods", cat:"oop", q:"Implement __len__, __getitem__, __contains__, __eq__, __lt__, __iter__.", answer:`class OrderBook:
+    def __init__(self):
+        self.orders = []
+
+    def __len__(self):           # len(book)
+        return len(self.orders)
+
+    def __getitem__(self, idx):  # book[0], book[1:3]
+        return self.orders[idx]
+
+    def __contains__(self, o):   # order in book
+        return o in self.orders
+
+    def __eq__(self, other):     # book1 == book2
+        return self.orders == other.orders
+
+    def __lt__(self, other):     # book1 < book2, enables sorted()
+        return len(self) < len(other)
+
+    def __iter__(self):          # for o in book
+        return iter(self.orders)
+
+    def __repr__(self):
+        return f"OrderBook({len(self)} orders)"`, note:"__lt__ + __eq__ is enough for sorted(). For full comparisons use @functools.total_ordering." },
+    { cmd:"generators / yield", cat:"advanced", q:"Generator that yields matching log lines. Generator vs list — key differences.", answer:`def error_lines(filepath, pattern="ERROR"):
+    with open(filepath) as f:
+        for line in f:
+            if pattern in line:
+                yield line.strip()
+
+for line in error_lines("app.log"):
+    print(line)
+
+# Generator expression:
+errors = (l.strip() for l in open("app.log") if "ERROR" in l)
+
+# Chain generators (fully lazy):
+lines  = (l.strip() for l in open("app.log"))
+errors = (l for l in lines if "ERROR" in l)
+
+# Count without storing:
+sum(1 for _ in error_lines("app.log"))
+
+# Force materialise:
+list(error_lines("app.log"))
+
+# vs list: lazy, memory efficient, single-pass`, note:"Essential for large log files. A 10GB log as a generator uses KB of memory. A list version would crash." },
+    { cmd:"decorators", cat:"advanced", q:"Write a timing decorator and a retry decorator. What does @functools.wraps do?", answer:`import time, functools
+
+def timeit(func):
+    @functools.wraps(func)   # preserves __name__, __doc__
+    def wrapper(*args, **kwargs):
+        start = time.perf_counter()
+        result = func(*args, **kwargs)
+        print(f"{func.__name__} took {time.perf_counter()-start:.4f}s")
+        return result
+    return wrapper
+
+@timeit
+def process_trades(trades): ...
+
+def retry(times=3, delay=1):
+    def decorator(func):
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            for attempt in range(times):
+                try:
+                    return func(*args, **kwargs)
+                except Exception:
+                    if attempt == times - 1: raise
+                    time.sleep(delay)
+        return wrapper
+    return decorator
+
+@retry(times=3, delay=0.5)
+def fetch_price(symbol): ...`, note:"Without @functools.wraps the decorated function loses __name__ and __doc__, breaking logging and introspection." },
+    { cmd:"context managers", cat:"advanced", q:"Context manager via __enter__/__exit__ and via @contextmanager. When does __exit__ get exception info?", answer:`import time
+from contextlib import contextmanager
+
+class Timer:
+    def __enter__(self):
+        self.start = time.perf_counter()
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self.elapsed = time.perf_counter() - self.start
+        return False   # False = let exceptions propagate
+
+with Timer() as t:
+    process()
+print(t.elapsed)
+
+@contextmanager
+def timer():
+    start = time.perf_counter()
+    try:
+        yield
+    finally:
+        print(f"{time.perf_counter()-start:.4f}s")
+
+# DB pattern:
+@contextmanager
+def get_conn(dsn):
+    conn = connect(dsn)
+    try:
+        yield conn
+        conn.commit()
+    except:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()`, note:"Return True from __exit__ to suppress exceptions. Return False/None to let them propagate." },
+    { cmd:"dataclasses", cat:"oop", q:"Rewrite Trade as a dataclass. What's free? field() options and __post_init__.", answer:`from dataclasses import dataclass, field
+from datetime import datetime
+
+@dataclass
+class Trade:
+    symbol: str
+    price: float
+    qty: int
+    side: str
+    timestamp: datetime = field(default_factory=datetime.now)
+    tags: list = field(default_factory=list)  # mutable default!
+
+    def __post_init__(self):
+        if self.price <= 0:
+            raise ValueError(f"Bad price: {self.price}")
+
+# Free: __init__, __repr__, __eq__
+
+# Orderable (compares first field):
+@dataclass(order=True)
+class Trade:
+    price: float
+    symbol: str
+
+# Frozen = immutable + hashable:
+@dataclass(frozen=True)
+class Symbol:
+    ticker: str
+    exchange: str`, note:"Never use mutable defaults like tags: list = []. Always field(default_factory=list) — else all instances share one list." },
+    { cmd:"type hints", cat:"advanced", q:"Key typing types: Optional, Union, List, Dict, Callable. Python 3.10+ simplified syntax.", answer:`from typing import Optional, Union, List, Dict, Tuple, Callable
+
+def process(symbol: str, price: float) -> dict: ...
+
+# Optional — value or None:
+def find(id: int) -> Optional[dict]: ...
+
+# Union:
+def parse(raw: Union[str, float]) -> float: ...
+
+# Collections:
+def prices(syms: List[str]) -> Dict[str, float]: ...
+def ohlc() -> Tuple[float, float, float, float]: ...
+
+# Callable[[arg_types], return_type]:
+def apply(func: Callable[[float, float], float], a: float, b: float):
+    return func(a, b)
+
+# Python 3.10+ (no import needed):
+def find(id: int) -> dict | None: ...
+def parse(raw: str | float) -> float: ...`, note:"Type hints don't enforce at runtime. X | None is cleaner than Optional[X] in Python 3.10+." },
+    { cmd:"heapq", cat:"builtins", q:"Get top 5 most expensive trades. Min-heap and max-heap.", answer:`import heapq
+
+# Top N — O(n log k), faster than full sort for small k:
+top5 = heapq.nlargest(5, trades, key=lambda t: t["price"])
+bot5 = heapq.nsmallest(5, trades, key=lambda t: t["price"])
+
+# Min-heap (Python default — smallest first):
+heap = []
+heapq.heappush(heap, 5)
+heapq.heappush(heap, 1)
+heapq.heappop(heap)   # 1 (smallest)
+heap[0]               # peek without removing
+
+# Heapify in-place O(n):
+lst = [3, 1, 4, 1, 5]
+heapq.heapify(lst)
+
+# Max-heap — negate values:
+heapq.heappush(heap, -price)
+max_price = -heapq.heappop(heap)
+
+# Tuples (sorted on first element):
+heapq.heappush(heap, (price, trade))`, note:"nlargest/nsmallest: O(n log k). Full sort: O(n log n). For k close to n, sorted() is faster." },
+    { cmd:"os / pathlib", cat:"builtins", q:"List .log files recursively. Join paths. Check existence. Get size and mod time.", answer:`from pathlib import Path
+from datetime import datetime
+
+p = Path("/var/log/app")
+
+list(p.rglob("*.log"))      # recursive
+list(p.glob("*.log"))       # current dir only
+
+p / "subdir" / "file.log"   # join (use / operator)
+p.name     # filename + ext
+p.stem     # filename without ext
+p.suffix   # ".log"
+p.parent   # parent dir
+p.exists() / p.is_file() / p.is_dir()
+
+stat = p.stat()
+stat.st_size                            # bytes
+datetime.fromtimestamp(stat.st_mtime)   # last modified
+
+p.read_text() / p.write_text("content")
+
+# os style:
+import os
+os.path.join("/var", "log")
+os.walk(directory)   # recursive`, note:"Prefer pathlib for new code. os.walk still useful for complex recursive traversal." },
+    { cmd:"csv / json", cat:"builtins", q:"Read CSV into list of dicts. Write dicts to CSV. Parse/write JSON, handle datetimes.", answer:`import csv, json
+
+# Read CSV — ALL VALUES ARE STRINGS:
+with open("trades.csv") as f:
+    trades = list(csv.DictReader(f))
+# Cast numbers explicitly:
+trades = [{**t, "price": float(t["price"])} for t in trades]
+
+# Write CSV:
+fields = ["symbol", "price", "qty"]
+with open("out.csv", "w", newline="") as f:
+    w = csv.DictWriter(f, fieldnames=fields)
+    w.writeheader()
+    w.writerows(trades)
+
+# JSON:
+data = json.loads('{"price": 150}')   # string → dict
+data = json.load(open("data.json"))   # file → dict
+
+json.dumps(data, indent=2)
+json.dump(data, open("out.json", "w"))
+
+# Handle datetimes, Decimals:
+json.dumps(data, default=str)`, note:"CSV DictReader: all values are strings — always cast. json default=str is a quick fix for datetimes." },
+    { cmd:"collections", cat:"builtins", q:"defaultdict vs Counter. Log parsing example for each. deque for O(1) popleft.", answer:`from collections import defaultdict, Counter, deque
+
+# defaultdict — never raises KeyError:
+errors_by_host = defaultdict(list)
+for line in log_lines:
+    host, msg = line.split(" ", 1)
+    errors_by_host[host].append(msg)
+
+# defaultdict(int) for counting:
+counts = defaultdict(int)
+for word in words:
+    counts[word] += 1
+
+# Counter:
+levels = ["ERROR", "INFO", "ERROR", "WARN", "ERROR"]
+c = Counter(levels)
+c["ERROR"]           # 3
+c.most_common(2)     # [("ERROR",3), ("INFO",1)]
+
+c1 = Counter(["a","b","a"])
+c2 = Counter(["a","c"])
+c1 + c2   # Counter({"a":3,"b":1,"c":1})
+
+# deque — O(1) append and popleft:
+q = deque(maxlen=100)   # fixed-size sliding window
+q.append(item)
+q.popleft()`, note:"Counter is defaultdict(int) with extras. deque popleft() is O(1) vs list pop(0) which is O(n)." },
+    { cmd:"open() modes", cat:"files", q:"What do the file open modes do: r, w, a, rb, wb, r+? When do you need 'b' mode?", answer:`open("file.txt", "r")    # read text (default)
+open("file.txt", "w")    # write text — TRUNCATES existing file
+open("file.txt", "a")    # append text
+open("file.txt", "r+")   # read AND write, no truncate
+
+open("file.bin", "rb")   # read binary
+open("file.bin", "wb")   # write binary
+
+# 'b' mode for: images, PDFs, compressed files,
+# network streams, anything not plain text
+
+# Always use with statement:
+with open("file.txt", "r") as f:
+    content = f.read()
+
+# Specify encoding for non-ASCII:
+with open("file.txt", "r", encoding="utf-8") as f:
+    ...`, note:"'w' silently truncates existing files — use 'a' to append. Always specify encoding='utf-8' to avoid platform surprises." },
+    { cmd:"read / readline / readlines", cat:"files", q:"Difference between read(), readline(), readlines(), and iterating a file object.", answer:`with open("app.log") as f:
+    content = f.read()        # entire file as one string
+
+with open("app.log") as f:
+    line = f.readline()       # one line at a time (keeps \n)
+
+with open("app.log") as f:
+    lines = f.readlines()     # list of all lines (keeps \n)
+
+# Best for large files — iterate directly (lazy):
+with open("app.log") as f:
+    for line in f:            # one line at a time, low memory
+        process(line.strip())
+
+# Read fixed-size chunks (binary/streaming):
+with open("data.bin", "rb") as f:
+    while chunk := f.read(4096):
+        process(chunk)`, note:"Iterating the file object is the most memory-efficient — reads one line at a time without loading the whole file." },
+    { cmd:"threading basics", cat:"concurrency", q:"Create and start threads. When is threading useful in Python? What's the GIL?", answer:`import threading
+
+def worker(name, n):
+    for i in range(n):
+        print(f"{name}: {i}")
+
+t1 = threading.Thread(target=worker, args=("A", 3))
+t2 = threading.Thread(target=worker, args=("B", 3))
+t1.start()
+t2.start()
+t1.join()   # wait for t1 to finish
+t2.join()
+
+# daemon=True — thread dies when main program exits:
+t = threading.Thread(target=worker, args=("bg",3), daemon=True)
+t.start()
+
+# GIL (Global Interpreter Lock):
+# Only one thread runs Python bytecode at a time
+# Threading is good for: I/O-bound work (network, disk)
+# Threading NOT good for: CPU-bound work (use multiprocessing)`, note:"Threading is best for I/O-bound tasks. For CPU-bound parallel work, use multiprocessing — the GIL prevents true parallel Python execution." },
+    { cmd:"concurrent.futures", cat:"concurrency", q:"Use ThreadPoolExecutor to run tasks in parallel. map() vs submit(). Get results.", answer:`from concurrent.futures import ThreadPoolExecutor, as_completed
+
+def fetch(symbol):
+    return {"symbol": symbol, "price": 100}
+
+symbols = ["AAPL", "GOOG", "MSFT", "AMZN"]
+
+# map — simple, same order as input:
+with ThreadPoolExecutor(max_workers=4) as ex:
+    results = list(ex.map(fetch, symbols))
+
+# submit — more control, futures:
+with ThreadPoolExecutor(max_workers=4) as ex:
+    futures = {ex.submit(fetch, s): s for s in symbols}
+    for future in as_completed(futures):
+        sym = futures[future]
+        try:
+            result = future.result()
+        except Exception as e:
+            print(f"{sym} failed: {e}")
+
+# ProcessPoolExecutor — same API, uses processes not threads
+from concurrent.futures import ProcessPoolExecutor`, note:"Use ThreadPoolExecutor for I/O-bound (network, disk). Use ProcessPoolExecutor for CPU-bound. as_completed() returns futures as they finish, not in submission order." },
+    { cmd:"async / await basics", cat:"concurrency", q:"Write a basic async function. Difference between async def and def? How do you run it?", answer:`import asyncio
+
+# async def defines a coroutine — doesn't run until awaited
+async def fetch_price(symbol):
+    await asyncio.sleep(1)   # non-blocking pause
+    return {"symbol": symbol, "price": 100}
+
+# Run a single coroutine:
+result = asyncio.run(fetch_price("AAPL"))
+
+# await suspends current coroutine, lets event loop run others
+async def main():
+    price = await fetch_price("AAPL")
+    print(price)
+
+asyncio.run(main())
+
+# await can only be used inside async def
+# asyncio.run() creates the event loop — call once at top level
+
+# async for / async with also exist:
+async with aiofiles.open("log.txt") as f:
+    content = await f.read()`, note:"async/await is cooperative — a coroutine must await something to yield control. CPU-bound code inside async blocks still blocks the event loop." },
+    { cmd:"asyncio.gather", cat:"concurrency", q:"Run multiple async tasks concurrently with gather(). What's the difference vs awaiting sequentially?", answer:`import asyncio
+
+async def fetch(symbol, delay):
+    await asyncio.sleep(delay)
+    return f"{symbol}: done"
+
+# Sequential — total time = sum of all delays:
+async def sequential():
+    r1 = await fetch("AAPL", 1)
+    r2 = await fetch("GOOG", 1)
+    r3 = await fetch("MSFT", 1)
+    # takes ~3 seconds
+
+# Concurrent with gather — total time = max delay:
+async def concurrent():
+    results = await asyncio.gather(
+        fetch("AAPL", 1),
+        fetch("GOOG", 1),
+        fetch("MSFT", 1),
+    )
+    # takes ~1 second
+    return results  # list in same order as args
+
+# Handle individual errors:
+results = await asyncio.gather(
+    fetch("AAPL", 1),
+    fetch("BAD", 1),
+    return_exceptions=True   # errors returned, not raised
+)`, note:"gather() runs coroutines concurrently on the same thread via the event loop. return_exceptions=True prevents one failure from cancelling all others." },
+    { cmd:"logging module", cat:"logging", q:"Set up basic logging. Log levels, formatting, writing to a file.", answer:`import logging
+
+logging.basicConfig(
+    level=logging.DEBUG,
+    format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+    filename="app.log",
+    filemode="a",
+)
+
+# Log levels (low → high):
+logging.debug("detailed trace info")    # DEBUG=10
+logging.info("normal operation")        # INFO=20
+logging.warning("something odd")        # WARNING=30
+logging.error("something failed")       # ERROR=40
+logging.critical("system going down")   # CRITICAL=50
+
+# Named logger (best practice):
+logger = logging.getLogger(__name__)
+logger.info("Starting up")
+logger.error("Failed: %s", error_msg)   # lazy formatting`, note:"Use logging.getLogger(__name__) in every module — gives you the module name in log output and lets you configure levels per module." },
+    { cmd:"custom exceptions", cat:"exceptions", q:"Define a custom exception hierarchy. When should you create custom exceptions?", answer:`# Base custom exception for your app:
+class AppError(Exception):
+    pass
+
+# Specific subclasses:
+class ValidationError(AppError):
+    def __init__(self, field, value, msg):
+        self.field = field
+        self.value = value
+        super().__init__(f"{field}={value}: {msg}")
+
+class TradeError(AppError):
+    pass
+
+# Raise and catch:
+raise ValidationError("price", -1, "must be positive")
+
+try:
+    process_trade()
+except ValidationError as e:
+    print(f"Bad input: {e.field}")   # access custom attrs
+except TradeError:
+    rollback()
+except AppError:
+    log_and_continue()   # catch all app errors
+except Exception:
+    raise                # let unexpected errors propagate`, note:"Create custom exceptions when callers need to distinguish error types. Always inherit from a base app exception so you can catch all app errors in one place." },
+  ],
+  bash: [
+    { cmd:"variables + quoting", cat:"basics", q:"Assign a variable. When to use double quotes vs single quotes vs no quotes?", answer:`name="Alice"
+echo $name          # Alice
+echo "$name"        # Alice (safe — expands variable)
+echo '$name'        # $name (literal, no expansion)
+echo \${name}        # Alice (explicit boundary)
+
+# Always quote variables:
+file="my file.txt"
+cat "$file"         # correct — handles spaces
+cat $file           # wrong — splits on space
+
+# Double quotes: expand $var, \n, command substitution
+# Single quotes: everything literal
+# No quotes: word splitting + glob expansion (risky)
+
+readonly PI=3.14    # constant
+unset name          # delete variable
+
+# Special variables:
+$HOME  $PATH  $USER  $SHELL  $PWD`, note:"Always double-quote variable expansions. Bare $var causes word splitting bugs when values contain spaces." },
+    { cmd:"command substitution + arithmetic", cat:"basics", q:"Capture command output in a variable. Do integer arithmetic. Check a calculation.", answer:`# Command substitution — $() preferred over backticks:
+today=$(date +%Y-%m-%d)
+files=$(ls *.log | wc -l)
+user=$(whoami)
+
+# Backtick style (avoid — hard to nest):
+today=\`date +%Y-%m-%d\`
+
+# Arithmetic — $(( )):
+x=5
+y=$((x * 3 + 1))     # 16
+echo $((2 ** 10))     # 1024 (exponent)
+echo $((17 % 5))      # 2 (modulo)
+
+# Increment:
+((x++))
+((x += 10))
+
+# expr (old style — avoid):
+result=$(expr 5 + 3)
+
+# bc for floats (bash has no float arithmetic):
+echo "scale=2; 10/3" | bc    # 3.33`, note:"$(( )) is integer only. Use bc or python for floats. $() is cleaner than backticks for command substitution." },
+    { cmd:"conditionals", cat:"control flow", q:"Write if/elif/else. What is [[ ]] vs [ ]? Common test operators.", answer:`if [[ $x -gt 10 ]]; then
+    echo "big"
+elif [[ $x -eq 10 ]]; then
+    echo "ten"
+else
+    echo "small"
+fi
+
+# [[ ]] — bash keyword, preferred:
+# - no word splitting on unquoted vars
+# - supports && || inside
+# - supports =~ regex match
+# - supports < > for string comparison
+
+# [ ] — POSIX, more portable
+
+# Numeric operators:
+-eq  -ne  -lt  -le  -gt  -ge
+
+# String operators:
+[[ "$a" == "$b" ]]    # equal
+[[ "$a" != "$b" ]]    # not equal
+[[ -z "$a" ]]         # empty string
+[[ -n "$a" ]]         # non-empty
+[[ "$s" =~ ^[0-9]+$ ]] # regex match`, note:"Use [[ ]] not [ ] in bash scripts — it avoids quoting bugs and supports regex. Always quote string variables inside [ ]." },
+    { cmd:"file test operators", cat:"control flow", q:"Test if a file exists, is a directory, is readable, is newer than another.", answer:`if [[ -f "$path" ]]; then echo "is a regular file"; fi
+if [[ -d "$path" ]]; then echo "is a directory"; fi
+if [[ -e "$path" ]]; then echo "exists (any type)"; fi
+
+# Permissions:
+[[ -r "$f" ]]   # readable
+[[ -w "$f" ]]   # writable
+[[ -x "$f" ]]   # executable
+
+# Size:
+[[ -s "$f" ]]   # non-empty file
+
+# Comparison:
+[[ "$f1" -nt "$f2" ]]   # f1 newer than f2
+[[ "$f1" -ot "$f2" ]]   # f1 older than f2
+
+# Negate:
+if [[ ! -f "$path" ]]; then
+    echo "not a file"
+fi
+
+# Combine:
+if [[ -f "$path" && -r "$path" ]]; then
+    cat "$path"
+fi`, note:"-f checks regular file (not dir/symlink). -e checks any type of path exists. Always quote the path variable." },
+    { cmd:"for loop", cat:"control flow", q:"Loop over words, a list, files, and a numeric range.", answer:`# Word list:
+for fruit in apple banana cherry; do
+    echo "$fruit"
+done
+
+# Array:
+names=("Alice" "Bob" "Carol")
+for name in "\${names[@]}"; do
+    echo "$name"
+done
+
+# Files (safe with spaces in names):
+for f in *.log; do
+    echo "Processing: $f"
+done
+
+# Numeric range:
+for i in {1..10}; do
+    echo "$i"
+done
+
+for i in {0..20..5}; do   # 0 5 10 15 20 (step 5)
+    echo "$i"
+done
+
+# C-style:
+for ((i=0; i<10; i++)); do
+    echo "$i"
+done
+
+# Command output:
+for line in $(cat file.txt); do   # splits on whitespace
+    echo "$line"
+done`, note:"for f in *.log; do ... is safer than iterating $(ls *.log) — handles filenames with spaces." },
+    { cmd:"while / until loop", cat:"control flow", q:"Loop while a condition is true. Read a file line by line. until loop.", answer:`# while — runs while condition is TRUE:
+count=0
+while [[ $count -lt 5 ]]; do
+    echo "$count"
+    ((count++))
+done
+
+# until — runs while condition is FALSE:
+until [[ $count -ge 5 ]]; do
+    echo "$count"
+    ((count++))
+done
+
+# Read file line by line (correct way):
+while IFS= read -r line; do
+    echo "$line"
+done < input.txt
+
+# Read with multiple fields:
+while IFS=: read -r user pass uid gid rest; do
+    echo "$user: $uid"
+done < /etc/passwd
+
+# Infinite loop with break:
+while true; do
+    read -r input
+    [[ "$input" == "quit" ]] && break
+    echo "You said: $input"
+done`, note:"IFS= read -r is the correct idiom for reading files line by line — preserves leading whitespace and backslashes." },
+    { cmd:"functions", cat:"functions", q:"Define and call a function. Local variables. Return values and exit codes.", answer:`# Define:
+greet() {
+    local name="$1"    # local — doesn't leak
+    echo "Hello, $name"
+}
+
+# Call:
+greet "Alice"
+
+# Arguments: $1 $2 ... $@=all $#=count
+add() {
+    local result=$(($1 + $2))
+    echo "$result"     # return values via stdout
+}
+sum=$(add 3 4)   # capture with $()
+
+# Exit code (0=success, 1-255=error):
+is_even() {
+    [[ $(($1 % 2)) -eq 0 ]]   # [[ ]] exit code IS the return
+}
+if is_even 4; then echo "even"; fi
+
+# Explicit return:
+validate() {
+    [[ -n "$1" ]] || return 1   # return 1 = failure
+    return 0
+}`, note:"Functions return values via stdout (capture with $()). Return codes via 'return N'. Always use 'local' for variables to avoid polluting global scope." },
+    { cmd:"arrays", cat:"data", q:"Create, index, append, iterate, and get length of a bash array.", answer:`# Create:
+fruits=("apple" "banana" "cherry")
+fruits=()                          # empty array
+
+# Index (0-based):
+echo "\${fruits[0]}"    # apple
+echo "\${fruits[-1]}"   # cherry (last)
+
+# All elements:
+echo "\${fruits[@]}"    # apple banana cherry
+echo "\${fruits[*]}"    # same (but different quoting behaviour)
+
+# Length:
+echo "\${#fruits[@]}"   # 3
+
+# Append:
+fruits+=("date")
+fruits[10]="elderberry"   # sparse index OK
+
+# Slice:
+echo "\${fruits[@]:1:2}"   # banana cherry (offset 2 from index 1)
+
+# Iterate:
+for f in "\${fruits[@]}"; do
+    echo "$f"
+done
+
+# Indices:
+for i in "\${!fruits[@]}"; do
+    echo "$i: \${fruits[$i]}"
+done`, note:"Always use \"\${arr[@]}\" with double quotes when iterating — \"\${arr[*]}\" joins on IFS, [@] keeps elements separate." },
+    { cmd:"associative arrays", cat:"data", q:"Create a key-value map in bash. Iterate keys and values.", answer:`# Requires bash 4+:
+declare -A colours
+
+colours["apple"]="red"
+colours["banana"]="yellow"
+colours["grape"]="purple"
+
+# Access:
+echo "\${colours[apple]}"     # red
+echo "\${colours[missing]}"   # empty (no error)
+
+# Check key exists:
+if [[ -v colours["apple"] ]]; then
+    echo "key exists"
+fi
+
+# All keys:
+echo "\${!colours[@]}"
+
+# All values:
+echo "\${colours[@]}"
+
+# Iterate:
+for key in "\${!colours[@]}"; do
+    echo "$key = \${colours[$key]}"
+done
+
+# Length:
+echo "\${#colours[@]}"
+
+# Delete entry:
+unset colours["banana"]`, note:"declare -A is required — unlike regular arrays, you can't create associative arrays without it. bash 4+ only (macOS ships bash 3)." },
+    { cmd:"string operations", cat:"strings", q:"Get length, substring, replace, strip prefix/suffix, split.", answer:`s="Hello, World!"
+
+# Length:
+echo "\${#s}"          # 13
+
+# Substring: \${var:offset:length}
+echo "\${s:7:5}"       # World
+echo "\${s: -6}"       # orld!  (negative = from end)
+
+# Replace first match:
+echo "\${s/World/Bash}"    # Hello, Bash!
+
+# Replace all:
+echo "\${s//l/L}"          # HeLLo, WorLd!
+
+# Strip prefix (shortest):
+path="/usr/local/bin"
+echo "\${path#/usr/}"      # local/bin
+
+# Strip prefix (longest/greedy):
+echo "\${path##*/}"        # bin
+
+# Strip suffix (shortest):
+file="archive.tar.gz"
+echo "\${file%.gz}"        # archive.tar
+
+# Strip suffix (longest/greedy):
+echo "\${file%%.*}"        # archive
+
+# Uppercase / lowercase (bash 4+):
+echo "\${s^^}"    # HELLO, WORLD!
+echo "\${s,,}"    # hello, world!`, note:"# and ## strip from the left. % and %% strip from the right. Single char = shortest match, doubled = longest (greedy)." },
+    { cmd:"parameter expansion defaults", cat:"strings", q:"What do :-, :=, :?, :+ do? When would you use each?", answer:`name=""
+
+# :- use default if unset or empty:
+echo "\${name:-Alice}"      # Alice (name unchanged)
+
+# := assign default if unset or empty:
+echo "\${name:=Alice}"      # Alice (name is now "Alice")
+echo "$name"               # Alice
+
+# :? error if unset or empty:
+echo "\${name:?'name is required'}"   # exits if empty
+
+# :+ use alternative if SET (opposite of :-):
+echo "\${name:+name is: $name}"       # prints if name has value
+echo "\${unset:+this won't show}"     # empty (unset var)
+
+# Without colon — only check if UNSET (not empty):
+name=""
+echo "\${name-default}"   # empty (name IS set, just empty)
+echo "\${name:-default}"  # default (name is empty)
+
+# Common pattern in scripts:
+DB_HOST="\${DB_HOST:-localhost}"
+TIMEOUT="\${TIMEOUT:-30}"`, note:"Use :- for defaults, :? to make missing vars fail fast. Without the colon, only checks unset (not empty)." },
+    { cmd:"exit codes + special vars", cat:"basics", q:"What is $?, $$, $!, $0, $@, $#? Check the exit code of a command.", answer:`# Run command, check if it succeeded:
+ls /tmp
+if [[ $? -eq 0 ]]; then echo "ok"; fi
+
+# Idiomatic:
+if ls /tmp; then echo "ok"; fi
+ls /tmp || echo "failed"
+ls /tmp && echo "ok"
+
+# Special variables:
+$?    # exit code of last command (0=success)
+$$    # PID of current shell
+$!    # PID of last background process
+$0    # name of the script
+$1 $2 # positional arguments
+$@    # all arguments as separate words (use this)
+$*    # all arguments as one string
+$#    # number of arguments
+$-    # current shell options
+
+# Exit codes convention:
+# 0   = success
+# 1   = general error
+# 2   = misuse of shell command
+# 126 = command not executable
+# 127 = command not found`, note:"$@ and $* differ only inside double quotes: \"$@\" keeps args separate, \"$*\" joins them with IFS. Always use \"$@\"." },
+    { cmd:"here-docs", cat:"strings", q:"Write a multi-line string with a here-doc. Suppress indentation. Pass to a command.", answer:`# Basic here-doc — delimiter must be unquoted for expansion:
+cat <<EOF
+Hello, $USER
+Today is $(date)
+EOF
+
+# Quoted delimiter — no expansion (literal):
+cat <<'EOF'
+No $expansion here
+$(no command sub either)
+EOF
+
+# Suppress leading tabs with <<-:
+if true; then
+    cat <<-EOF
+        This line has no leading tab in output
+        Because <<- strips leading tabs
+    EOF
+fi
+
+# Pass to command:
+mysql -u root <<EOF
+USE mydb;
+SELECT * FROM users;
+EOF
+
+# Assign to variable:
+text=$(cat <<EOF
+line one
+line two
+EOF
+)`, note:"Quoted delimiter (<<'EOF') suppresses all expansion — useful for scripts that contain $ or backtick characters." },
+    { cmd:"set -euo pipefail + trap", cat:"scripting", q:"What does 'set -euo pipefail' do? Write a trap to clean up on exit.", answer:`#!/bin/bash
+set -euo pipefail
+
+# -e  exit immediately on error
+# -u  treat unset variables as error
+# -o pipefail  pipeline fails if ANY command fails
+#              (without it: ls /bad | wc -l silently "succeeds")
+
+# trap — run command on signal/exit:
+TMPFILE=$(mktemp)
+
+cleanup() {
+    rm -f "$TMPFILE"
+    echo "cleaned up"
+}
+
+trap cleanup EXIT          # run on any exit
+trap cleanup INT TERM      # run on Ctrl+C or kill
+
+# Trap on error:
+trap 'echo "Error on line $LINENO"' ERR
+
+# Main script body:
+echo "working..." > "$TMPFILE"
+process "$TMPFILE"
+# cleanup runs automatically when script exits`, note:"set -euo pipefail at the top of every non-trivial script. Without -o pipefail, a failing command in a pipeline is silently ignored." },
+    { cmd:"getopts", cat:"scripting", q:"Parse -f filename -v (flag) arguments with getopts. Handle errors.", answer:`#!/bin/bash
+usage() { echo "Usage: $0 [-f file] [-v] [-h]" >&2; exit 1; }
+
+verbose=false
+file=""
+
+while getopts ":f:vh" opt; do
+    case $opt in
+        f) file="$OPTARG" ;;
+        v) verbose=true ;;
+        h) usage ;;
+        :) echo "Option -$OPTARG requires an argument" >&2; exit 1 ;;
+        \?) echo "Unknown option: -$OPTARG" >&2; exit 1 ;;
+    esac
+done
+
+# Shift past options to get positional args:
+shift $((OPTIND - 1))
+
+# Remaining args: $1 $2 etc.
+echo "file=$file verbose=$verbose remaining=$*"
+
+# getopts notes:
+# - Leading : in optstring = silent error mode
+# - Trailing : after letter = option requires argument
+# - $OPTARG = argument to the option
+# - $OPTIND = index of next argument to process`, note:"Leading : in optstring suppresses default error messages so you can handle them yourself. getopts handles only short options (-f); use getopt for long options (--file)." },
+  ],
+  sql: [
+    { cmd:"SELECT basics", cat:"querying", q:"Write a SELECT with WHERE, ORDER BY, LIMIT, and DISTINCT. NULL comparison.", answer:`SELECT name, price, qty
+FROM orders
+WHERE status = 'open'
+  AND price > 100
+ORDER BY price DESC, name ASC
+LIMIT 10;
+
+-- DISTINCT:
+SELECT DISTINCT customer_id FROM orders;
+
+-- NULL — use IS NULL, not = NULL:
+SELECT * FROM orders WHERE shipped_at IS NULL;
+SELECT * FROM orders WHERE shipped_at IS NOT NULL;
+
+-- BETWEEN (inclusive):
+WHERE price BETWEEN 100 AND 500
+
+-- IN:
+WHERE status IN ('open', 'pending')
+
+-- LIKE / wildcards:
+WHERE name LIKE 'A%'     -- starts with A
+WHERE name LIKE '%son'   -- ends with son
+WHERE name LIKE '%ill%'  -- contains ill`, note:"NULL comparisons with = always return NULL (falsy). Always use IS NULL / IS NOT NULL. BETWEEN is inclusive on both ends." },
+    { cmd:"GROUP BY + aggregates", cat:"querying", q:"Count orders per customer. Sum revenue by status. Filter groups with HAVING.", answer:`-- Count per group:
+SELECT customer_id, COUNT(*) AS order_count
+FROM orders
+GROUP BY customer_id;
+
+-- Multiple aggregates:
+SELECT
+    status,
+    COUNT(*)            AS total,
+    SUM(price * qty)    AS revenue,
+    AVG(price)          AS avg_price,
+    MIN(price)          AS cheapest,
+    MAX(price)          AS priciest
+FROM orders
+GROUP BY status;
+
+-- HAVING — filter on aggregated result (WHERE runs before grouping):
+SELECT customer_id, COUNT(*) AS cnt
+FROM orders
+GROUP BY customer_id
+HAVING COUNT(*) > 5;
+
+-- COUNT(*) counts rows. COUNT(col) skips NULLs.
+-- COUNT(DISTINCT col) counts unique non-null values.
+
+SELECT COUNT(*), COUNT(shipped_at), COUNT(DISTINCT customer_id)
+FROM orders;`, note:"WHERE filters rows before grouping. HAVING filters groups after aggregation. COUNT(col) ignores NULLs; COUNT(*) does not." },
+    { cmd:"JOINs", cat:"querying", q:"Explain INNER, LEFT, RIGHT, FULL JOIN with examples. When do rows appear/disappear?", answer:`-- INNER JOIN — only matching rows on both sides:
+SELECT o.id, c.name
+FROM orders o
+INNER JOIN customers c ON o.customer_id = c.id;
+
+-- LEFT JOIN — all rows from left, NULLs for unmatched right:
+SELECT c.name, COUNT(o.id) AS orders
+FROM customers c
+LEFT JOIN orders o ON c.id = o.customer_id
+GROUP BY c.name;
+-- customers with no orders appear with orders=0
+
+-- RIGHT JOIN — all rows from right (rarely used, just flip the tables):
+-- FULL OUTER JOIN — all rows from both, NULLs where no match:
+SELECT c.name, o.id
+FROM customers c
+FULL OUTER JOIN orders o ON c.id = o.customer_id;
+
+-- CROSS JOIN — every combination (cartesian product):
+SELECT a.colour, b.size FROM colours a CROSS JOIN sizes b;
+
+-- Find customers with NO orders (anti-join pattern):
+SELECT c.* FROM customers c
+LEFT JOIN orders o ON c.id = o.customer_id
+WHERE o.id IS NULL;`, note:"LEFT JOIN + WHERE right_table.id IS NULL is the anti-join pattern — finds rows in left with no match in right." },
+    { cmd:"self-join", cat:"querying", q:"Write a self-join. Classic use cases: find employees and their managers, adjacent rows.", answer:`-- Employees and their managers (same table):
+SELECT
+    e.name AS employee,
+    m.name AS manager
+FROM employees e
+LEFT JOIN employees m ON e.manager_id = m.id;
+
+-- Find pairs with matching values:
+SELECT a.id, b.id, a.city
+FROM customers a
+JOIN customers b ON a.city = b.city AND a.id < b.id;
+-- a.id < b.id avoids duplicates and self-pairing
+
+-- Find orders placed within 1 day of each other by same customer:
+SELECT a.id, b.id
+FROM orders a
+JOIN orders b ON a.customer_id = b.customer_id
+  AND a.id < b.id
+  AND ABS(JULIANDAY(a.created_at) - JULIANDAY(b.created_at)) < 1;`, note:"a.id < b.id in a self-join is the standard trick to avoid (A,B) and (B,A) duplicates and (A,A) self-pairs." },
+    { cmd:"subqueries", cat:"querying", q:"Subquery in WHERE, in FROM (derived table), IN vs EXISTS. Correlated vs non-correlated.", answer:`-- Non-correlated — runs once:
+SELECT name FROM products
+WHERE price > (SELECT AVG(price) FROM products);
+
+-- IN subquery:
+SELECT * FROM orders
+WHERE customer_id IN (SELECT id FROM customers WHERE city = 'London');
+
+-- Derived table (subquery in FROM):
+SELECT dept, avg_sal
+FROM (
+    SELECT department AS dept, AVG(salary) AS avg_sal
+    FROM employees GROUP BY department
+) AS dept_stats
+WHERE avg_sal > 50000;
+
+-- Correlated subquery — runs once per outer row (slow on large tables):
+SELECT name, salary
+FROM employees e
+WHERE salary > (
+    SELECT AVG(salary) FROM employees
+    WHERE department = e.department   -- references outer query
+);
+
+-- EXISTS (often faster than IN for large sets):
+SELECT * FROM customers c
+WHERE EXISTS (
+    SELECT 1 FROM orders o WHERE o.customer_id = c.id
+);`, note:"EXISTS stops as soon as it finds a match — faster than IN when the subquery would return many rows. Correlated subqueries run N times." },
+    { cmd:"CTEs", cat:"querying", q:"Write a WITH (CTE). Multiple CTEs. Recursive CTE for hierarchy.", answer:`-- Basic CTE:
+WITH high_value AS (
+    SELECT customer_id, SUM(total) AS spend
+    FROM orders
+    GROUP BY customer_id
+    HAVING SUM(total) > 1000
+)
+SELECT c.name, hv.spend
+FROM customers c
+JOIN high_value hv ON c.id = hv.customer_id;
+
+-- Multiple CTEs:
+WITH
+  monthly AS (SELECT DATE_TRUNC('month', created_at) AS mo, SUM(total) AS rev FROM orders GROUP BY 1),
+  prev    AS (SELECT mo, LAG(rev) OVER (ORDER BY mo) AS prev_rev FROM monthly)
+SELECT mo, rev, prev_rev, rev - prev_rev AS change FROM prev;
+
+-- Recursive CTE (org chart / tree traversal):
+WITH RECURSIVE tree AS (
+    SELECT id, name, manager_id, 0 AS depth
+    FROM employees WHERE manager_id IS NULL   -- root
+    UNION ALL
+    SELECT e.id, e.name, e.manager_id, t.depth + 1
+    FROM employees e JOIN tree t ON e.manager_id = t.id
+)
+SELECT * FROM tree ORDER BY depth;`, note:"CTEs make complex queries readable. Recursive CTEs need a base case (anchor) and a recursive step joined with UNION ALL." },
+    { cmd:"window functions — ROW_NUMBER / RANK", cat:"window functions", q:"Rank rows within groups. Difference between ROW_NUMBER, RANK, DENSE_RANK.", answer:`-- ROW_NUMBER — unique sequential number, no ties:
+SELECT
+    name, department, salary,
+    ROW_NUMBER() OVER (PARTITION BY department ORDER BY salary DESC) AS rn
+FROM employees;
+
+-- Get top 1 per department:
+SELECT * FROM (
+    SELECT *, ROW_NUMBER() OVER (PARTITION BY department ORDER BY salary DESC) AS rn
+    FROM employees
+) t WHERE rn = 1;
+
+-- RANK — gaps on ties (1,1,3):
+RANK() OVER (ORDER BY salary DESC)
+
+-- DENSE_RANK — no gaps (1,1,2):
+DENSE_RANK() OVER (ORDER BY salary DESC)
+
+-- NTILE(n) — divide into n buckets:
+NTILE(4) OVER (ORDER BY salary DESC) AS quartile
+
+-- PERCENT_RANK — 0.0 to 1.0:
+PERCENT_RANK() OVER (ORDER BY salary)
+
+-- PARTITION BY splits into groups (like GROUP BY but keeps all rows)
+-- ORDER BY defines the ordering within each window`, note:"ROW_NUMBER for deduplication. RANK/DENSE_RANK for leaderboards — RANK skips numbers after ties, DENSE_RANK doesn't." },
+    { cmd:"window functions — LAG / LEAD", cat:"window functions", q:"Access previous/next row values. Calculate period-over-period change.", answer:`-- LAG — look back N rows:
+SELECT
+    month,
+    revenue,
+    LAG(revenue) OVER (ORDER BY month) AS prev_month,
+    revenue - LAG(revenue) OVER (ORDER BY month) AS change
+FROM monthly_revenue;
+
+-- LEAD — look forward N rows:
+SELECT
+    date,
+    close_price,
+    LEAD(close_price) OVER (ORDER BY date) AS next_close
+FROM prices;
+
+-- LAG with offset and default:
+LAG(revenue, 3, 0) OVER (ORDER BY month)   -- 3 rows back, default 0
+
+-- Partition by group:
+LAG(salary) OVER (PARTITION BY department ORDER BY hire_date) AS prev_hire_salary
+
+-- Year-over-year (offset = 12 months back):
+LAG(revenue, 12) OVER (ORDER BY month) AS same_month_last_year`, note:"LAG(col, N, default) — N defaults to 1, default for NULL fills. LEAD is just LAG looking forward. Always include ORDER BY or results are undefined." },
+    { cmd:"window functions — SUM/AVG OVER", cat:"window functions", q:"Running total, moving average, cumulative % with OVER clause.", answer:`-- Running total (cumulative sum):
+SELECT
+    date, amount,
+    SUM(amount) OVER (ORDER BY date) AS running_total
+FROM transactions;
+
+-- Partition running total per customer:
+SUM(amount) OVER (PARTITION BY customer_id ORDER BY date) AS cust_running_total
+
+-- Moving average (last 7 days):
+AVG(amount) OVER (
+    ORDER BY date
+    ROWS BETWEEN 6 PRECEDING AND CURRENT ROW
+) AS moving_avg_7d
+
+-- Whole partition total (no ORDER BY = entire partition):
+SUM(amount) OVER (PARTITION BY customer_id) AS customer_total
+
+-- Cumulative percentage:
+SUM(amount) OVER (ORDER BY date) /
+SUM(amount) OVER () AS cumulative_pct
+
+-- RANGE vs ROWS:
+-- ROWS: exact number of physical rows
+-- RANGE: all rows with same ORDER BY value (default for running totals)`, note:"OVER() with no arguments applies to all rows. OVER(ORDER BY date) defaults to RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW." },
+    { cmd:"NULL handling", cat:"querying", q:"COALESCE, NULLIF, IS NULL. How do NULLs behave in comparisons, aggregates, and ORDER BY?", answer:`-- COALESCE — return first non-NULL:
+SELECT COALESCE(phone, mobile, 'no contact') FROM contacts;
+
+-- NULLIF — return NULL if two values are equal (avoids divide-by-zero):
+SELECT total / NULLIF(qty, 0) AS unit_price FROM orders;
+-- Returns NULL instead of error when qty = 0
+
+-- IS NULL / IS NOT NULL:
+WHERE shipped_at IS NULL
+WHERE shipped_at IS NOT NULL
+
+-- NULLs in comparisons — always NULL (not true/false):
+NULL = NULL     -- NULL
+NULL != NULL    -- NULL
+NULL > 0        -- NULL
+
+-- NULLs in aggregates — IGNORED:
+AVG(col)   -- ignores NULLs (correct numerically)
+COUNT(col) -- ignores NULLs
+COUNT(*)   -- counts ALL rows including NULLs
+
+-- NULLs in ORDER BY:
+ORDER BY col ASC    -- NULLs first (most DBs)
+ORDER BY col DESC   -- NULLs last (most DBs)
+ORDER BY col NULLS LAST    -- explicit (Postgres/SQLite)`, note:"NULLIF is the clean way to avoid divide-by-zero. Use COALESCE for default values. NULL propagates through arithmetic — any operation with NULL returns NULL." },
+    { cmd:"INSERT / UPDATE / DELETE", cat:"writes", q:"Insert single and multiple rows. Update with WHERE. Delete safely. UPSERT.", answer:`-- INSERT single row:
+INSERT INTO orders (customer_id, total, status)
+VALUES (42, 150.00, 'open');
+
+-- INSERT multiple rows:
+INSERT INTO orders (customer_id, total, status) VALUES
+    (1, 100, 'open'),
+    (2, 200, 'open'),
+    (3,  50, 'open');
+
+-- INSERT from SELECT:
+INSERT INTO archive SELECT * FROM orders WHERE status = 'closed';
+
+-- UPDATE:
+UPDATE orders
+SET status = 'shipped', shipped_at = NOW()
+WHERE id = 123;
+
+-- UPDATE with JOIN (Postgres syntax):
+UPDATE orders o
+SET status = 'vip'
+FROM customers c
+WHERE o.customer_id = c.id AND c.tier = 'gold';
+
+-- DELETE:
+DELETE FROM orders WHERE status = 'cancelled' AND created_at < '2023-01-01';
+
+-- UPSERT (INSERT OR conflict → UPDATE):
+-- Postgres:
+INSERT INTO products (id, price) VALUES (1, 99)
+ON CONFLICT (id) DO UPDATE SET price = EXCLUDED.price;
+
+-- SQLite:
+INSERT OR REPLACE INTO products (id, price) VALUES (1, 99);`, note:"Always include WHERE on UPDATE and DELETE — a missing WHERE modifies/deletes every row. Test with SELECT first using same WHERE clause." },
+    { cmd:"transactions", cat:"writes", q:"BEGIN, COMMIT, ROLLBACK. Why use transactions? SAVEPOINT.", answer:`-- Basic transaction:
+BEGIN;
+UPDATE accounts SET balance = balance - 100 WHERE id = 1;
+UPDATE accounts SET balance = balance + 100 WHERE id = 2;
+COMMIT;   -- both updates happen atomically
+
+-- Rollback on error:
+BEGIN;
+UPDATE inventory SET qty = qty - 1 WHERE product_id = 5;
+-- something went wrong:
+ROLLBACK;   -- neither change persists
+
+-- SAVEPOINT — partial rollback:
+BEGIN;
+INSERT INTO orders (...) VALUES (...);
+SAVEPOINT after_order;
+INSERT INTO order_items (...) VALUES (...);
+-- item insert failed:
+ROLLBACK TO SAVEPOINT after_order;   -- keep order, undo items
+COMMIT;
+
+-- ACID:
+-- Atomicity  — all or nothing
+-- Consistency — DB stays valid
+-- Isolation   — concurrent transactions don't interfere
+-- Durability  — committed data survives crashes
+
+-- Autocommit — most clients commit each statement by default.
+-- Explicit BEGIN disables autocommit for that block.`, note:"Transactions are essential for multi-statement operations that must succeed or fail together. Always ROLLBACK on error, never leave a transaction open." },
+    { cmd:"indexes", cat:"performance", q:"What is an index? When do they help? When do they hurt? CREATE INDEX syntax.", answer:`-- Create index:
+CREATE INDEX idx_orders_customer ON orders(customer_id);
+CREATE INDEX idx_orders_status_date ON orders(status, created_at);  -- composite
+CREATE UNIQUE INDEX idx_users_email ON users(email);
+
+-- Indexes help:
+-- - Equality: WHERE customer_id = 42
+-- - Range: WHERE price BETWEEN 100 AND 500
+-- - ORDER BY (avoids sort)
+-- - JOIN ON columns
+
+-- Indexes hurt (or are not used):
+-- - Wildcard at start: WHERE name LIKE '%son' (can't use index)
+-- - Function on column: WHERE YEAR(created_at) = 2024
+-- - Low cardinality: WHERE active = true (50% of rows — full scan faster)
+-- - Heavy INSERT/UPDATE/DELETE workloads (index must be maintained)
+
+-- B-tree index structure:
+-- Sorted tree — O(log n) lookup
+-- Range queries efficient
+-- Most common index type
+
+-- Check if index is used:
+EXPLAIN SELECT * FROM orders WHERE customer_id = 42;
+
+DROP INDEX idx_orders_customer;`, note:"Leading wildcard LIKE '%x' can't use a B-tree index — it must scan every entry. Put the most selective column first in a composite index." },
+    { cmd:"EXPLAIN", cat:"performance", q:"Read a query plan. What do Seq Scan, Index Scan, Hash Join, Nested Loop mean?", answer:`-- Postgres EXPLAIN:
+EXPLAIN SELECT * FROM orders WHERE customer_id = 42;
+EXPLAIN ANALYZE SELECT ...;   -- actually runs query, shows real times
+
+-- Key node types:
+-- Seq Scan      — full table scan (no index used)
+-- Index Scan    — uses index, fetches heap rows
+-- Index Only Scan — index has all needed columns (no heap fetch)
+-- Bitmap Scan   — batch index + heap fetch (good for many matches)
+
+-- Join types:
+-- Nested Loop   — good for small inner table
+-- Hash Join     — builds hash table on smaller side (good for big tables)
+-- Merge Join    — both sides pre-sorted
+
+-- Key numbers to watch:
+-- cost=0.00..123.45  (estimated startup..total cost)
+-- rows=1000          (estimated row count)
+-- actual time=0.1..5.2  (with ANALYZE)
+
+-- Bad signs:
+-- Seq Scan on large table with low selectivity filter
+-- Very wrong row estimates (statistics stale — run ANALYZE)
+-- Nested Loop with large inner table`, note:"EXPLAIN ANALYZE runs the query — don't use on expensive writes. 'Seq Scan' is not always bad — on small tables it's faster than index lookup." },
+    { cmd:"date / time functions", cat:"functions", q:"Get current date/time. Extract year/month. Truncate to month. Add intervals. Diff between dates.", answer:`-- Current date/time:
+SELECT NOW();              -- timestamp with timezone (Postgres)
+SELECT CURRENT_DATE;       -- date only
+SELECT CURRENT_TIMESTAMP;  -- SQL standard
+
+-- Extract parts:
+EXTRACT(YEAR  FROM created_at)   -- 2024
+EXTRACT(MONTH FROM created_at)   -- 1-12
+EXTRACT(DOW   FROM created_at)   -- 0=Sun, 6=Sat
+
+-- Truncate (Postgres):
+DATE_TRUNC('month', created_at)   -- 2024-01-01 00:00:00
+DATE_TRUNC('year',  created_at)
+DATE_TRUNC('hour',  created_at)
+
+-- Add intervals (Postgres):
+created_at + INTERVAL '7 days'
+created_at + INTERVAL '3 months'
+
+-- SQLite (different syntax):
+DATE('now')
+DATE('now', '-7 days')
+STRFTIME('%Y-%m', created_at)    -- format as string
+
+-- Diff between dates (Postgres):
+AGE(end_date, start_date)                    -- interval
+EXTRACT(DAY FROM end_date - start_date)      -- days as number`, note:"Date functions vary most between databases. DATE_TRUNC is Postgres; SQLite uses STRFTIME. Always store timestamps in UTC." },
+    { cmd:"string functions", cat:"functions", q:"UPPER/LOWER, TRIM, SUBSTR, LENGTH, REPLACE, CONCAT, LIKE, ILIKE.", answer:`-- Case:
+UPPER(name)    -- 'ALICE'
+LOWER(name)    -- 'alice'
+
+-- Trim whitespace:
+TRIM('  hello  ')          -- 'hello'
+LTRIM('  hello')           -- 'hello'
+RTRIM('hello  ')           -- 'hello'
+
+-- Substring:
+SUBSTR(name, 1, 3)         -- first 3 chars (1-indexed)
+SUBSTRING(name FROM 2 FOR 4)  -- Postgres syntax
+
+-- Length:
+LENGTH(name)               -- character count
+OCTET_LENGTH(name)         -- byte count (differs for multibyte)
+
+-- Replace:
+REPLACE(notes, 'foo', 'bar')
+
+-- Concat:
+CONCAT(first_name, ' ', last_name)
+first_name || ' ' || last_name    -- SQL standard operator
+
+-- Pattern matching:
+WHERE name LIKE 'A%'       -- case-sensitive
+WHERE name ILIKE 'a%'      -- case-insensitive (Postgres)
+WHERE name LIKE '%_son'    -- _ matches exactly one char
+
+-- Split and index (Postgres):
+SPLIT_PART('a,b,c', ',', 2)   -- 'b'`, note:"LIKE uses % (any chars) and _ (one char). ILIKE is Postgres-specific for case-insensitive matching. SUBSTR is 1-indexed, not 0." },
+  ],
+  strptime: [
+    { cmd:"%Y %m %d", cat:"date", q:"Format codes to parse/format: 2024-01-15", answer:`datetime.strptime("2024-01-15", "%Y-%m-%d")
+datetime.strftime(dt, "%Y-%m-%d")
+
+%Y    4-digit year         (2024)
+%y    2-digit year         (24)
+%m    zero-padded month    (01-12)
+%d    zero-padded day      (01-31)
+%B    full month name      (January)
+%b    abbreviated month    (Jan)
+%A    full weekday name    (Monday)
+%a    abbreviated weekday  (Mon)
+%j    day of year          (001-366)`, note:"Capital Y = 4-digit year. Lowercase y = 2-digit. %B/%b for month names in human-readable logs." },
+    { cmd:"%H %M %S", cat:"time", q:"Format codes for 24-hour time: 14:30:05. And for 12-hour with AM/PM.", answer:`datetime.strptime("14:30:05", "%H:%M:%S")
+
+%H    hour, 24-hour  (00-23)
+%M    minute         (00-59)
+%S    second         (00-59)
+
+# 12-hour clock:
+%I    hour, 12-hour  (01-12)
+%p    AM or PM
+
+datetime.strptime("02:30:05 PM", "%I:%M:%S %p")
+
+# Full datetime:
+datetime.strptime("2024-01-15 14:30:05",
+                  "%Y-%m-%d %H:%M:%S")`, note:"Capital H = 24hr. %I for 12hr. No lowercase %h in Python. In trading always use 24hr (%H)." },
+    { cmd:"%f microseconds", cat:"time", q:"Parse: 2024-01-15 09:30:00.123456. Handle milliseconds and nanoseconds.", answer:`datetime.strptime("2024-01-15 09:30:00.123456",
+                   "%Y-%m-%d %H:%M:%S.%f")
+
+# %f = microseconds, zero-padded to 6 digits
+
+# Access from datetime object:
+dt.microsecond   # integer 0-999999
+
+# If log only has milliseconds (.123):
+# strptime pads right: "123" -> 123000 microseconds
+
+# Nanoseconds (trading logs often use these):
+# datetime has no %ns — handle manually:
+ts_ns = "09:30:00.123456789"
+ts_us = ts_ns[:-3]   # drop last 3 digits (ns portion)
+dt = datetime.strptime(ts_us, "%H:%M:%S.%f")
+ns = int(ts_ns[-3:])   # save separately`, note:"%f = microseconds (6 digits). Nanoseconds need manual handling — very common in HFT/trading log formats." },
+    { cmd:"%z timezone", cat:"time", q:"Parse: 2024-01-15 09:30:00+00:00. fromisoformat vs strptime.", answer:`from datetime import datetime, timezone
+
+# %z needs +0000 (no colon) in older Python:
+datetime.strptime("2024-01-15 09:30:00+0000",
+                  "%Y-%m-%d %H:%M:%S%z")
+
+# Python 3.7+ fromisoformat handles colon format:
+dt = datetime.fromisoformat("2024-01-15 09:30:00+00:00")
+
+# Codes:
+%z    UTC offset  (+0000, -0500)
+%Z    timezone name (UTC, EST) — avoid, unreliable
+
+# Convert to UTC:
+dt.astimezone(timezone.utc)
+
+# Make naive datetime timezone-aware:
+dt.replace(tzinfo=timezone.utc)`, note:"fromisoformat() is cleaner for ISO 8601 strings in Python 3.7+. %Z is unreliable — always prefer %z." },
+    { cmd:"strptime vs strftime", cat:"core", q:"Which one parses and which formats? Common mix-up under pressure.", answer:`# strptime — string PARSE time
+# string -> datetime object
+dt = datetime.strptime("2024-01-15", "%Y-%m-%d")
+
+# strftime — string FORMAT time
+# datetime object -> string
+s = dt.strftime("%d/%m/%Y")   # "15/01/2024"
+
+# Memory trick:
+# p = parse  -> strptime
+# f = format -> strftime
+
+# Common conversions:
+# US -> UK format:
+dt = datetime.strptime("01/15/2024", "%m/%d/%Y")
+uk = dt.strftime("%d/%m/%Y")   # "15/01/2024"
+
+# Add time:
+dt.strftime("%Y-%m-%d %H:%M:%S")`, note:"p=parse (strptime), f=format (strftime). This trips people up under pressure — memorise the mnemonic." },
+    { cmd:"timedelta", cat:"core", q:"Add 30 minutes to a datetime. Compute difference in seconds. Epoch timestamps.", answer:`from datetime import datetime, timedelta
+
+dt = datetime(2024, 1, 15, 9, 30, 0)
+later = dt + timedelta(minutes=30)
+# -> 2024-01-15 10:00:00
+
+timedelta(days=1, hours=2, minutes=30, seconds=10)
+
+# Difference:
+t1 = datetime(2024, 1, 15, 9, 0, 0)
+t2 = datetime(2024, 1, 15, 9, 30, 15)
+delta = t2 - t1
+
+delta.total_seconds()   # 1815.0  <- always use this
+delta.seconds           # 1815    (resets per day — bug source!)
+delta.days              # 0
+
+# Epoch:
+dt.timestamp()               # float unix timestamp
+datetime.fromtimestamp(ts)   # reverse
+int(dt.timestamp() * 1000)   # epoch milliseconds`, note:"Always use total_seconds(), never .seconds — .seconds resets to 0 at day boundaries and gives wrong results." },
+    { cmd:"log parsing pattern", cat:"applied", q:"Extract all timestamps from a log. Parse a structured log line.", answer:`import re
+from datetime import datetime
+
+def extract_timestamps(log_text, fmt="%Y-%m-%d %H:%M:%S"):
+    pattern = r'\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}'
+    matches = re.findall(pattern, log_text)
+    return sorted(datetime.strptime(m, fmt) for m in matches)
+
+# Parse structured line:
+# "2024-01-15 09:30:00.123 INFO Order filled AAPL"
+def parse_log_line(line):
+    parts = line.split(" ", 3)
+    ts_str = parts[0] + " " + parts[1]
+    dt      = datetime.strptime(ts_str, "%Y-%m-%d %H:%M:%S.%f")
+    level   = parts[2]
+    message = parts[3] if len(parts) > 3 else ""
+    return dt, level, message`, note:"Split on first N spaces when format is consistent — faster and more readable than regex for structured logs." },
+    { cmd:"time format conversion", cat:"applied", q:"Convert HH:MM:SS.microseconds to Unix timestamp. Handle epoch ms and ns.", answer:`from datetime import datetime
+
+def to_unix(date_str, time_str):
+    # date_str: "2024-01-15", time_str: "09:30:00.123456"
+    dt = datetime.strptime(date_str + " " + time_str,
+                           "%Y-%m-%d %H:%M:%S.%f")
+    return dt.timestamp()   # float unix timestamp
+
+# Reverse:
+datetime.fromtimestamp(ts)
+
+# Epoch milliseconds (common in trading):
+epoch_ms = int(dt.timestamp() * 1000)
+datetime.fromtimestamp(epoch_ms / 1000)
+
+# Epoch nanoseconds (HFT):
+epoch_ns = int(dt.timestamp() * 1e9)
+datetime.fromtimestamp(epoch_ns / 1e9)`, note:"Always check the epoch unit (s/ms/ns) — dividing by the wrong factor gives a wildly wrong datetime." },
+    { cmd:"re module", cat:"applied", q:"findall vs search vs match. Named capture groups for log parsing. Compile for reuse.", answer:`import re
+
+log = "2024-01-15 09:30:00 ERROR timeout after 5000ms"
+
+# re.match   — only at START of string
+# re.search  — first match ANYWHERE
+# re.findall — ALL matches as list
+
+re.search(r'\d+ms', log).group()       # "5000ms"
+re.search(r'(\d+)ms', log).group(1)   # "5000"
+
+re.findall(r'\d+', log)   # all numbers
+
+# Named groups:
+pat = r'(?P<date>\S+) (?P<time>\S+) (?P<level>\w+) (?P<msg>.+)'
+m = re.search(pat, log)
+m.group('level')   # "ERROR"
+m.group('msg')     # "timeout after 5000ms"
+
+# Compile for reuse in loops:
+pattern = re.compile(r'\d{4}-\d{2}-\d{2}')
+pattern.findall(big_text)`, note:"Named groups (?P<name>...) make log parsing readable. Compile with re.compile() when reusing in a loop." },
+  ]
+};
+
+// Fisher-Yates shuffle
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function buildAllDeck() {
+  const combined = [];
+  ["linux","python","bash","sql","strptime"].forEach(tab => {
+    DECKS[tab].forEach((d, i) => {
+      combined.push({ d, tab, i, cat: tab + "/" + d.cat });
+    });
+  });
+  return shuffle(combined);
+}
+
+const TABS = ["linux","python","bash","sql","strptime","all"];
+const state = {
+  linux:    { idx: 0, filter: "all" },
+  python:   { idx: 0, filter: "all" },
+  bash:     { idx: 0, filter: "all" },
+  sql:      { idx: 0, filter: "all" },
+  strptime: { idx: 0, filter: "all" },
+  all:      { idx: 0, filter: "all" },
+};
+let ratings = { v: {}, sr: {} };
+let activeTab = "linux";
+let saveTimer = null;
+
+function loadRatings() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed.v || parsed.sr) {
+        ratings = parsed;
+      } else {
+        ratings = { v: parsed, sr: {} };
+      }
+    }
+  } catch(e) { ratings = { v: {}, sr: {} }; }
+  if (!ratings.v)  ratings.v  = {};
+  if (!ratings.sr) ratings.sr = {};
+  TABS.forEach(tab => {
+    const count = tab === "all" ? DECKS["all_items"].length : DECKS[tab].length;
+    document.getElementById("tc-"+tab).textContent = " "+count;
+  });
+  renderAll();
+  updateHeader();
+}
+
+function saveRatings() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(ratings));
+    showSave("saved", "ok");
+  } catch(e) {
+    showSave("save failed", "err");
+  }
+}
+
+function showSave(msg, cls) {
+  const el = document.getElementById("save-bar");
+  el.textContent = msg;
+  el.className = "save-bar " + cls;
+  setTimeout(() => { el.textContent = ""; el.className = "save-bar"; }, 1500);
+}
+
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveRatings, 400);
+}
+
+// ── SPACED REPETITION ─────────────────────────────────────────────
+const SR_INTERVALS = [1, 3, 7, 14];
+const REVIEW_EARLY_CHANCE = 0.10;
+
+function rKey(tab, i) { return tab + ":" + i; }
+
+function srGet(tab, i) {
+  return (ratings.sr || {})[rKey(tab, i)] || null;
+}
+
+function srSet(tab, i, data) {
+  if (!ratings.sr) ratings.sr = {};
+  ratings.sr[rKey(tab, i)] = data;
+}
+
+function srPriority(tab, i) {
+  const sr = srGet(tab, i);
+  if (!sr) return 0;
+  const now = Date.now();
+  if (sr.due <= now) return 1;
+  if (Math.random() < REVIEW_EARLY_CHANCE) return 2;
+  return 3;
+}
+
+function srSort(entries) {
+  const buckets = [[], [], [], []];
+  entries.forEach(e => {
+    const p = srPriority(e.tab || e.srcTab, e.i);
+    buckets[p].push(e);
+  });
+  buckets.forEach(b => {
+    for (let j = b.length - 1; j > 0; j--) {
+      const k = Math.floor(Math.random() * (j + 1));
+      [b[j], b[k]] = [b[k], b[j]];
+    }
+  });
+  return [...buckets[0], ...buckets[1], ...buckets[2], ...buckets[3]];
+}
+
+function srStatusLabel(tab, i) {
+  const sr = srGet(tab, i);
+  if (!sr) return { label: "new", color: "var(--info)" };
+  const now = Date.now();
+  if (sr.due <= now) {
+    const r = (ratings.v || {})[rKey(tab, i)];
+    return r === "bad"
+      ? { label: "needs work", color: "var(--danger)" }
+      : { label: "due", color: "var(--accent-dim)" };
+  }
+  const days = Math.round((sr.due - now) / 86400000);
+  if (days < 1) return { label: "due soon", color: "var(--accent-dim)" };
+  return { label: `due in ${days}d`, color: "var(--hint)" };
+}
+
+function getV(tab, i) { return (ratings.v || {})[rKey(tab, i)] || null; }
+function setV(tab, i, v) {
+  if (!ratings.v) ratings.v = {};
+  ratings.v[rKey(tab, i)] = v;
+}
+
+function getFiltered(tab) {
+  const { filter } = state[tab];
+  let pool;
+  if (tab === "all") {
+    pool = DECKS["all_items"].map(e => ({ d: e.d, i: e.i, tab: e.tab }));
+    if (filter === "needs work") pool = pool.filter(e => getV(e.tab, e.i) === "bad");
+    else if (filter !== "all")   pool = pool.filter(e => e.tab === filter);
+  } else {
+    pool = DECKS[tab].map((d, i) => ({ d, i, tab }));
+    if (filter === "needs work") pool = pool.filter(e => getV(tab, e.i) === "bad");
+    else if (filter !== "all")   pool = pool.filter(e => e.d.cat === filter);
+  }
+  return srSort(pool);
+}
+
+function updateHeader() {
+  let good = 0, bad = 0, total = 0;
+  ["linux","python","bash","sql","strptime"].forEach(t => {
+    total += DECKS[t].length;
+    DECKS[t].forEach((_,i) => {
+      const v = getV(t, i);
+      if (v === "good") good++;
+      if (v === "bad")  bad++;
+    });
+  });
+  document.getElementById("h-total").textContent = total;
+  document.getElementById("h-good").textContent  = good;
+  document.getElementById("h-bad").textContent   = bad;
+}
+
+function buildSection(tab) {
+  const isAll    = tab === "all";
+  const filtered = getFiltered(tab);
+  const { filter } = state[tab];
+
+  let deckLen, good, bad;
+  if (isAll) {
+    deckLen = DECKS["all_items"].length;
+    good = ["linux","python","bash","sql","strptime"].reduce((s,t) => s + DECKS[t].filter((_,i) => getV(t,i) === "good").length, 0);
+    bad  = ["linux","python","bash","sql","strptime"].reduce((s,t) => s + DECKS[t].filter((_,i) => getV(t,i) === "bad").length, 0);
+  } else {
+    deckLen = DECKS[tab].length;
+    good = DECKS[tab].filter((_,i) => getV(tab,i) === "good").length;
+    bad  = DECKS[tab].filter((_,i) => getV(tab,i) === "bad").length;
+  }
+  const unseen = deckLen - good - bad;
+
+  let cats;
+  if (isAll) cats = ["all","linux","python","bash","sql","strptime","needs work"];
+  else cats = ["all", ...new Set(DECKS[tab].map(d => d.cat)), "needs work"];
+
+  const filterHtml = cats.map(c => {
+    const isNeeds = c === "needs work";
+    return `<button class="chip ${isNeeds?"needs":""} ${filter===c?"active":""}" onclick="setFilter('${tab}','${c}')">${c}</button>`;
+  }).join("");
+
+  const reshuffleBtn = isAll
+    ? `<button class="nav-btn" onclick="reshuffle()" style="font-size:11px;padding:6px 10px;color:var(--muted)">⇄ reshuffle</button>`
+    : "";
+
+  const statsHtml = `<div class="stats">
+    <div class="stat"><div class="stat-n">${unseen}</div><div class="stat-l">unseen</div></div>
+    <div class="stat"><div class="stat-n" style="color:var(--success)">${good}</div><div class="stat-l">confident</div></div>
+    <div class="stat"><div class="stat-n" style="color:var(--danger)">${bad}</div><div class="stat-l">needs work</div></div>
+  </div>`;
+
+  if (!filtered.length) {
+    document.getElementById(tab).innerHTML = `
+      <div class="filters">${filterHtml}</div>${statsHtml}
+      <div class="card-wrap"><div class="empty">// no cards match this filter</div></div>`;
+    return;
+  }
+
+  state[tab].idx = 0;
+  const entry    = filtered[0];
+  const item     = entry.d;
+  const srcTab   = entry.tab;
+  const globalIdx = entry.i;
+
+  const curV  = getV(srcTab, globalIdx);
+  const srLbl = srStatusLabel(srcTab, globalIdx);
+  const esc   = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+
+  const sourceTag = isAll
+    ? `<div class="badge" style="border-color:var(--accent-dim);color:var(--accent-dim)">${srcTab}</div>`
+    : "";
+
+  const srTag = `<div class="badge" style="border-color:${srLbl.color};color:${srLbl.color}">${srLbl.label}</div>`;
+
+  const queueInfo = filtered.length > 1
+    ? `<span class="prog">${filtered.length} cards queued</span>`
+    : `<span class="prog">1 card</span>`;
+
+  document.getElementById(tab).innerHTML = `
+    <div class="filters">${filterHtml}</div>
+    ${statsHtml}
+    <div class="nav">
+      <button class="nav-btn" onclick="skipCard('${tab}')">skip →</button>
+      ${queueInfo}
+      ${reshuffleBtn}
+    </div>
+    <div class="card-wrap">
+      <div class="card">
+        <div class="card-top">
+          <div class="cmd">${esc(item.cmd)}</div>
+          <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end">
+            ${srTag}${sourceTag}<div class="badge">${item.cat}</div>
+          </div>
+        </div>
+        <div class="question">${item.q}</div>
+        <button class="reveal-btn" onclick="reveal(this, '${tab}')">[ tap to reveal answer ]</button>
+        <div class="answer" id="ans-${tab}">
+          <pre>${esc(item.answer)}</pre>
+          <div class="note"><strong>⚑ note:</strong> ${item.note}</div>
+          <div class="rating-row">
+            <button class="rbtn bad${curV==='bad'?' selected':''}" onclick="rate('${tab}','${srcTab}',${globalIdx},'bad')">✗ needs work</button>
+            <button class="rbtn good${curV==='good'?' selected':''}" onclick="rate('${tab}','${srcTab}',${globalIdx},'good')">✓ got it</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderAll() { TABS.forEach(buildSection); }
+
+function reveal(btn, tab) {
+  document.getElementById("ans-"+tab).classList.add("shown");
+  btn.style.display = "none";
+}
+
+function rate(tab, srcTab, globalIdx, v) {
+  setV(srcTab, globalIdx, v);
+  const now = Date.now();
+  const existing = srGet(srcTab, globalIdx) || { streak: 0 };
+  let newStreak, dueMs;
+  if (v === "bad") {
+    newStreak = 0;
+    dueMs = now + 10 * 60 * 1000;
+  } else {
+    newStreak = Math.min(existing.streak + 1, SR_INTERVALS.length - 1);
+    const days = SR_INTERVALS[newStreak];
+    dueMs = now + days * 86400000;
+  }
+  srSet(srcTab, globalIdx, { streak: newStreak, due: dueMs });
+  scheduleSave();
+  updateHeader();
+  buildSection(tab);
+}
+
+function skipCard(tab) {
+  const filtered = getFiltered(tab);
+  if (!filtered.length) return;
+  const entry = filtered[0];
+  const sr = srGet(entry.tab, entry.i) || { streak: 0, due: 0 };
+  srSet(entry.tab, entry.i, { ...sr, due: Math.max(sr.due, Date.now() + 5 * 60 * 1000) });
+  buildSection(tab);
+}
+
+function setFilter(tab, filter) {
+  state[tab].filter = filter;
+  buildSection(tab);
+}
+
+function reshuffle() {
+  DECKS["all_items"] = buildAllDeck();
+  buildSection("all");
+}
+
+function switchTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll(".tab").forEach((el,i) => el.classList.toggle("active", TABS[i] === tab));
+  TABS.forEach(t => document.getElementById(t).classList.toggle("active", t === tab));
+  buildSection(tab);
+}
+
+// Init
+DECKS["all_items"] = buildAllDeck();
+loadRatings();
+</script>
+</body>
+</html>
